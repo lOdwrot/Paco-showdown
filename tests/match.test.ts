@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Match, type PlayerSetup } from '../src/game/match.ts';
 import { HEART, PHASE, SCORE, SIM_DT, LIVES_SINGLE, LIVES_MULTI } from '../src/config.ts';
 import { decodeBits } from '../src/game/snapshot.ts';
+import { MAPS } from '../src/game/maps/index.ts';
 
 const P = (id: string, ghostSkin = 'blaze'): PlayerSetup => ({ id, nick: id.toUpperCase(), pacSkin: 'classic', ghostSkin });
 
@@ -48,14 +49,14 @@ describe('Match – single player', () => {
   });
 
   it('advances to the next map when cleared and wraps around', () => {
-    const m = new Match('single', [P('me')], { startLevel: 3 });
+    const m = new Match('single', [P('me')], { startLevel: MAPS.length });
     runUntil(m, () => m.phase === 'playing');
     m.level.outcome = { type: 'cleared' };
     m.level.step = () => {}; // keep outcome
     m.step(SIM_DT);
     expect(m.phase).toBe('levelComplete');
     runUntil(m, () => m.phase !== 'levelComplete');
-    expect(m.levelNum).toBe(4);
+    expect(m.levelNum).toBe(MAPS.length + 1);
     expect(m.snapshot().mapIndex).toBe(0);
   });
 });
@@ -77,16 +78,41 @@ describe('Match – multiplayer', () => {
     expect(m.phase).toBe('intro');
   });
 
-  it('ghost player who catches Paco gets 1000 and becomes Paco', () => {
+  it('ghost player who catches Paco gets 1000; Paco passes to the next player in order', () => {
     const m = new Match('multi', [P('a'), P('b'), P('c')]);
     runUntil(m, () => m.phase === 'playing');
     catchPacoBy(m, 1); // slot 1 = player c
     expect(m.player('c')!.score).toBe(SCORE.catchPaco);
     runUntil(m, () => m.phase !== 'dying');
     expect(m.player('a')!.lives).toBe(LIVES_MULTI - 1);
-    expect(m.pacoId).toBe('c');
+    expect(m.pacoId).toBe('b'); // the rotation, not the catcher
     expect(m.phase).toBe('roleReveal');
-    expect(m.ghostOwners).toEqual(['a', 'b', null, null]);
+    expect(m.ghostOwners).toEqual(['a', 'c', null, null]);
+  });
+
+  it('Paco rotates top to bottom: nobody plays Paco twice before everyone played once', () => {
+    const m = new Match('multi', [P('a'), P('b'), P('c'), P('d')], { dev: { skipIntro: true } });
+    const order: string[] = [];
+    for (let i = 0; i < 8 && m.phase !== 'gameOver'; i++) {
+      runUntil(m, () => m.phase === 'playing');
+      order.push(m.pacoId);
+      // Always caught by the last ghost slot's owner (a human, when there is one).
+      const slot = m.ghostOwners.findIndex((o) => o === 'd');
+      catchPacoBy(m, slot >= 0 ? slot : 0);
+      runUntil(m, () => m.phase !== 'dying');
+    }
+    expect(order).toEqual(['a', 'b', 'c', 'd', 'a', 'b', 'c', 'd']);
+  });
+
+  it('a Paco who disconnects mid-turn does not push anyone ahead of the queue', () => {
+    const m = new Match('multi', [P('a'), P('b'), P('c')], { dev: { skipIntro: true } });
+    runUntil(m, () => m.phase === 'playing');
+    m.disconnect('a');
+    expect(m.pacoId).toBe('b');
+    runUntil(m, () => m.phase === 'playing');
+    catchPacoBy(m, 0);
+    runUntil(m, () => m.phase !== 'dying');
+    expect(m.pacoId).toBe('c');
   });
 
   it('AI catch rotates Paco to the next player; game ends when everyone is out of lives', () => {

@@ -66,6 +66,8 @@ export class Match {
   /** Level number of the current Paco's own run. */
   levelNum: number;
   /** Multiplayer: every player keeps their own level + eaten dots + smashed walls. */
+  /** Multiplayer: how many times each player has been Paco (drives the fair rotation). */
+  private readonly pacoTurns = new Map<string, number>();
   private readonly progress = new Map<string, { levelNum: number; level: Level }>();
   private readonly startLevel: number;
   phase: Phase = 'intro';
@@ -103,6 +105,7 @@ export class Match {
     this.players = setups.map((s) => ({ ...s, score: 0, lives, connected: true }));
     // Ghost Hunt: Paco is an AI (no player id); the human is a ghost.
     this.pacoId = mode === 'hunt' ? '' : this.players[0]!.id;
+    this.pacoTurns.set(this.pacoId, 1);
     this.startLevel = opts.startLevel ?? 1;
     this.levelNum = this.startLevel;
     this.dev = opts.dev ?? {};
@@ -134,7 +137,7 @@ export class Match {
     p.connected = false;
     if (this.phase === 'gameOver') return;
     if (id === this.pacoId) {
-      const next = this.pickNextPaco(-1, false);
+      const next = this.pickNextPaco(false);
       if (!next) return this.toGameOver();
       this.switchPaco(next);
       this.level.resetActors();
@@ -393,24 +396,26 @@ export class Match {
   }
 
   /**
-   * Chooses the next Paco: the catcher if they still have lives, otherwise the next
-   * connected player with lives (in join order, starting after the current Paco).
+   * Chooses the next Paco in a fair rotation: the connected player with lives who has
+   * had the fewest turns as Paco wins; ties go to the first one in lobby order (top to
+   * bottom on the host's list), counting from just after the current Paco. So nobody
+   * is Paco twice before everyone else has been Paco once.
    */
-  private pickNextPaco(caughtBySlot: number, allowCurrent: boolean): string | null {
-    const alive = (id: string | null | undefined) => {
-      const p = id ? this.player(id) : undefined;
-      return !!p && p.connected && p.lives > 0;
-    };
-    const catcher = caughtBySlot >= 0 ? this.ghostOwners[caughtBySlot] : null;
-    if (catcher && alive(catcher)) return catcher;
+  private pickNextPaco(allowCurrent: boolean): string | null {
     const n = this.players.length;
     const cur = this.players.findIndex((p) => p.id === this.pacoId);
+    let best: PlayerState | null = null;
     for (let k = 1; k <= n; k++) {
       const p = this.players[(cur + k) % n]!;
+      if (!p.connected || p.lives <= 0) continue;
       if (p.id === this.pacoId && !allowCurrent) continue;
-      if (alive(p.id)) return p.id;
+      if (!best || this.turns(p.id) < this.turns(best.id)) best = p;
     }
-    return null;
+    return best?.id ?? null;
+  }
+
+  private turns(id: string): number {
+    return this.pacoTurns.get(id) ?? 0;
   }
 
   private afterDeath(): void {
@@ -420,7 +425,7 @@ export class Match {
     if (this.mode === 'single') {
       if (!paco || paco.lives <= 0) return this.toGameOver();
     } else {
-      const next = this.pickNextPaco(this.caughtBy, true);
+      const next = this.pickNextPaco(true);
       if (!next) return this.toGameOver();
       this.switchPaco(next);
     }
@@ -437,6 +442,7 @@ export class Match {
     this.heartAnim = -1;
     this.progress.set(this.pacoId, { levelNum: this.levelNum, level: this.level });
     this.pacoId = next;
+    this.pacoTurns.set(next, this.turns(next) + 1);
     const saved = this.progress.get(next);
     if (saved) {
       this.levelNum = saved.levelNum;

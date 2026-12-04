@@ -30,7 +30,7 @@ export const GHOST_COUNT = 4;
 export const FRIGHT_TABLE = [6, 5, 4, 3, 2, 5, 2, 2, 1, 5, 2, 1, 1, 3, 1, 1, 0, 1, 0];
 export const FRIGHT_MIN = 1;
 /** Extra seconds added on top of the original arcade table. */
-export const FRIGHT_BONUS = 5;
+export const FRIGHT_BONUS = 4;
 export const FRIGHT_FLASH_TIME = 2; // flash during the last N seconds
 export function frightTime(level: number): number {
   const v = FRIGHT_TABLE[Math.min(level - 1, FRIGHT_TABLE.length - 1)] ?? 0;

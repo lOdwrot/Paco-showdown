@@ -11,9 +11,10 @@ const runUntil = (m: Match, pred: () => boolean, max = 30) => {
 
 describe('dev options', () => {
   it('starts on any map and continues the rotation from there', () => {
-    const m = make({ mapIndex: 2 });
-    expect(m.snapshot().mapIndex).toBe(2);
-    expect(m.level.maze.def.id).toBe(MAPS[2]!.id);
+    const last = MAPS.length - 1;
+    const m = make({ mapIndex: last });
+    expect(m.snapshot().mapIndex).toBe(last);
+    expect(m.level.maze.def.id).toBe(MAPS[last]!.id);
     runUntil(m, () => m.phase === 'playing');
     m.level.outcome = { type: 'cleared' };
     m.level.step = () => {};

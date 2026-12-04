@@ -8,7 +8,7 @@ Every number below comes from `src/config.ts`. The tests in `tests/level.test.ts
 |---|---|
 | Dot / power ball | 10 points each |
 | Ghosts in one power streak | 200, 400, 800, 1600, 3200, … (doubling, no cap) |
-| Frightened time (level 1, 2, 3 …) | 6, 5, 4, 3, 2, 5, 2, 2, 1, 5, 2, 1, 1, 3, 1, 1, 0→1, 1, 0→1 s (arcade table, min 1 s) |
+| Frightened time (level 1, 2, 3 …) | 6, 5, 4, 3, 2, 5, 2, 2, 1, 5, 2, 1, 1, 3, 1, 1, 0→1, 1, 0→1 s (arcade table, min 1 s) **+ 4 s bonus** (`FRIGHT_BONUS`) |
 | Frightened flashing | the last 2 s |
 | Speeds (level 1) | Paco 80 %, Paco frightened-phase 90 %, ghost 75 %, frightened ghost 50 %, tunnel 40 % of 9.47 tiles/s |
 | Scatter/chase | 7/20/7/20/5/20/5/∞ s (paused while ghosts are frightened) |
@@ -57,8 +57,9 @@ During the bonus, which lasts 15 s:
 * Up to 5 players. The host is Paco first. Every other player controls a ghost slot, and AI fills
   the remaining slots. AI is never Paco.
 * Each player has 2 lives, and only dying as Paco costs a life.
-* A ghost player who catches Paco gets **+1000**. The catcher becomes the next Paco if they have
-  lives left; otherwise it's the next player with lives, in join order. Players with 0 lives keep
+* A ghost player who catches Paco gets **+1000**. Paco then passes on in a fixed rotation: top to
+  bottom in the host's lobby list (host first), skipping players with 0 lives or who left. Nobody
+  plays Paco twice before everyone else with lives has played once. Players with 0 lives keep
   playing as ghosts.
 * The game ends when no connected player has lives left.
 * A 3 s "YOU ARE:" role screen appears before every round.

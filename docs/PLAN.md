@@ -71,8 +71,9 @@ Every number lives in `src/config.ts`.
   players (1 Paco + 4 ghosts). Ghost slots not taken by players are filled by AI. AI is never Paco.
 * Each player has **2 lives**. A life is lost only when you die as Paco. Players with 0 lives keep
   playing as ghosts. The game is over when every player has 0 lives.
-* A ghost player who catches Paco gets **+1000**. Then the roles change: the catching player
-  becomes Paco (if they have lives left); otherwise the next player with lives, in join order.
+* A ghost player who catches Paco gets **+1000**. Then the roles change in a fixed rotation:
+  the next player with lives in lobby order (top to bottom from the host's view), so nobody is
+  Paco twice before everyone else has had a turn.
   Paco can never be AI.
 * Ghost players see only a small field-of-view circle around every ghost and a bigger one around
   their own ghost. Everything else is dark. Human-controlled ghosts show their nickname. Paco sees
