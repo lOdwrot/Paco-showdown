@@ -121,6 +121,14 @@ const PAC_ACCESSORIES: Record<string, PacAccessory> = {
       { x: 6, y: 13, rows: ['WWWWWW..', 'WWWWWWW.', '.WWWWW..', '..WWW...'], pal: { W: '#f8f8f0' } }, // beard
     ],
   },
+  reindeer: {
+    eye: true,
+    overlays: [
+      { x: 5, y: 0, rows: ['B.B..B.B', 'BBB..BBB', '.B....B.', '.BB..BB.'], pal: { B: '#f0d8a0' } }, // antlers
+      { x: 12, y: 4, rows: ['RR', 'RR'], pal: { R: '#ff2020' } }, // red nose
+      { x: 3, y: 7, rows: ['DD', 'D.'], pal: { D: '#7a4818' } }, // ear
+    ],
+  },
   elf: {
     eye: true,
     overlays: [
@@ -276,6 +284,35 @@ const GHOST_ACCESSORIES: Record<string, GhostAccessory> = {
       { x: 5, y: 5, rows: ['k.k...k.k'], pal: { k: K } },
       { x: 9, y: 13, rows: ['RR'], pal: { R: '#ff2050' } },
     ],
+  },
+  gpope: {
+    top: [{ x: 6, y: 0, rows: ['...W...', '..WGW..', '.WGGGW.', '.WWGWW.', 'GGGGGGG'], pal: { W: '#f8f8f0', G: '#d8a010' } }],
+    face: [{ x: 9, y: 11, rows: ['.G.', 'GGG', '.G.', '.G.'], pal: { G: '#d8a010' } }],
+  },
+  gsanta: {
+    top: [
+      {
+        x: 2,
+        y: 0,
+        rows: ['......RRRR....', '....RRRRRRR...', '..RRRRRRRRRR..', 'WWR.RRRRRRRRR.', 'WW.WWWWWWWWWW.'],
+        pal: { R: '#a00818', W: '#f8f8f0' },
+      },
+    ],
+    face: [
+      { x: 4, y: 11, rows: ['W..........W', 'WWWWWWWWWWWW', '.WWWWWWWWWW.', '..WWWWWWWW..', '....WWWW....'], pal: { W: '#f8f8f0' } },
+    ],
+  },
+  gelf: {
+    top: [{ x: 5, y: 0, rows: ['B.........', '.GG.......', '.GGGGGG...', '.RRRRRRRR.'], pal: { G: '#108030', R: '#e01818', B: '#ffd040' } }],
+    face: [
+      { x: 1, y: 6, rows: ['BB.', '.BB'], pal: { B: '#90e060' } }, // ears
+      { x: 16, y: 6, rows: ['.BB', 'BB.'], pal: { B: '#90e060' } },
+      { x: 8, y: 12, rows: ['R..R', '.RR.'], pal: { R: '#e01818' } }, // grin
+    ],
+  },
+  gdeer: {
+    top: [{ x: 4, y: 0, rows: ['B.B......B.B', 'BBB......BBB', '.B........B.', '..BB....BB..'], pal: { B: '#f0d8a0' } }],
+    face: [{ x: 9, y: 11, rows: ['RR', 'RR'], pal: { R: '#ff2020' } }],
   },
   gking: {
     top: [

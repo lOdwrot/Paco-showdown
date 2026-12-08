@@ -30,6 +30,7 @@ export const PAC_SKINS: readonly PacSkin[] = [
   { id: 'pope', name: 'PACO POPE', body: '#ffe600', blurb: 'Mitre & holy mantle' },
   { id: 'santa', name: 'PACO SANTA', body: '#ffe600', blurb: 'Ho-ho-hungry!' },
   { id: 'elf', name: 'PACO ELF', body: '#ffe600', blurb: "Santa's little helper" },
+  { id: 'reindeer', name: 'PACO REINDEER', body: '#c88040', blurb: 'Antlers & a red nose' },
 ];
 
 export const GHOST_SKINS: readonly GhostSkin[] = [
@@ -43,6 +44,10 @@ export const GHOST_SKINS: readonly GhostSkin[] = [
   { id: 'wisp', name: 'LADY WISP', body: '#f0f0ff', blurb: 'Elegant & eerie' },
   { id: 'gqueen', name: 'GHOST QUEEN', body: '#40c890', blurb: 'Haunts with grace' },
   { id: 'gking', name: 'GHOST KING', body: '#d02870', blurb: 'Rules the maze' },
+  { id: 'gpope', name: 'GHOST POPE', body: '#c8b8f0', blurb: 'Holy haunting' },
+  { id: 'gsanta', name: 'GHOST SANTA', body: '#e83838', blurb: 'Ho-ho-BOO!' },
+  { id: 'gelf', name: 'GHOST ELF', body: '#90e060', blurb: 'Naughty list helper' },
+  { id: 'gdeer', name: 'GHOST DEER', body: '#a06030', blurb: 'Glowing red nose' },
 ];
 
 /** Default ghost skin per slot for AI ghosts. */
