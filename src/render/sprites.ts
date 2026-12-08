@@ -94,6 +94,47 @@ const PAC_ACCESSORIES: Record<string, PacAccessory> = {
       { x: 1, y: 6, rows: ['.RR', 'RW.', 'RR.', 'RR.', 'RW.', 'RR.', '.RR'], pal: { R: '#d01818', W: W } }, // cape
     ],
   },
+  pope: {
+    eye: true,
+    overlays: [
+      {
+        // White mitre with a gold cross and gold band.
+        x: 5,
+        y: 0,
+        rows: ['...WWW...', '..WWGWW..', '.WWGGGWW.', '.WWWGWWW.', 'GGGGGGGGG'],
+        pal: { W: '#f8f8f0', G: '#d8a010' },
+      },
+      { x: 1, y: 6, rows: ['.WW', 'WG.', 'WW.', 'WW.', 'WG.', 'WW.', '.WW'], pal: { W: '#f8f8f0', G: '#d8a010' } }, // mantle
+    ],
+  },
+  santa: {
+    eye: true,
+    overlays: [
+      {
+        // Red hat flopping backwards with a white pom-pom and white brim.
+        x: 0,
+        y: 0,
+        rows: ['.......RRRR....', '....RRRRRRRRR..', '..RRRRRRRRRRRR.', 'WWR..RRRRRRRRR.', 'WW..WWWWWWWWWWW'],
+        pal: { R: '#e01818', W: '#f8f8f0' },
+      },
+      { x: 8, y: 9, rows: ['PP'], pal: { P: '#ff8060' } }, // rosy cheek
+      { x: 6, y: 13, rows: ['WWWWWW..', 'WWWWWWW.', '.WWWWW..', '..WWW...'], pal: { W: '#f8f8f0' } }, // beard
+    ],
+  },
+  elf: {
+    eye: true,
+    overlays: [
+      {
+        // Pointy green hat with a golden bell and red band.
+        x: 3,
+        y: 0,
+        rows: ['B..........', '.G.........', '..GG.......', '..GGGGG....', '..GGGGGGGG.', '.RRRRRRRRRR'],
+        pal: { G: '#20b040', R: '#e01818', B: '#ffd040' },
+      },
+      { x: 0, y: 6, rows: ['OO....', 'OEEO..', '.OEEEE'], pal: { E: '#ffe600', O: '#b08000' } }, // pointy ear
+      { x: 8, y: 9, rows: ['PP'], pal: { P: '#ff8060' } }, // rosy cheek
+    ],
+  },
 };
 
 function pacGrid(body: string, mouth: number, acc: PacAccessory | null, monster = false): PixelGrid {

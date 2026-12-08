@@ -4,6 +4,8 @@
  * there are no audio files to license or load.
  */
 export type Wave = OscillatorType;
+/** sfx = effects; music = looping music (cuttable); jingle = one-shot tunes at music volume. */
+export type Bus = 'sfx' | 'music' | 'jingle';
 
 export interface LoopSpec {
   wave: Wave;
@@ -18,9 +20,15 @@ export interface LoopSpec {
 export class Synth {
   ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  /** Separate bus for music so it can be faded/cut without touching effects. */
+  /** User volume for sound effects (and background loops), 0..1. */
+  private sfxLevel: GainNode | null = null;
+  /** User volume for music and jingles, 0..1. */
+  private musicLevel: GainNode | null = null;
+  /** Separate bus for looping music so it can be faded/cut without touching effects. */
   private musicBus: GainNode | null = null;
   musicVolume = 0.55;
+  /** User settings (0..1): overall, effects, music. */
+  levels = { master: 1, sfx: 1, music: 1 };
   private loop: { key: string; osc: OscillatorNode; lfo: OscillatorNode; lfoGain: GainNode; gain: GainNode } | null =
     null;
   muted = false;
@@ -33,18 +41,24 @@ export class Synth {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : this.volume;
+      this.master.gain.value = this.masterGain();
       this.master.connect(this.ctx.destination);
+      this.sfxLevel = this.ctx.createGain();
+      this.sfxLevel.gain.value = this.levels.sfx;
+      this.sfxLevel.connect(this.master);
+      this.musicLevel = this.ctx.createGain();
+      this.musicLevel.gain.value = this.levels.music;
+      this.musicLevel.connect(this.master);
       this.newMusicBus();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
   private newMusicBus(): void {
-    if (!this.ctx || !this.master) return;
+    if (!this.ctx || !this.musicLevel) return;
     this.musicBus = this.ctx.createGain();
     this.musicBus.gain.value = this.musicVolume;
-    this.musicBus.connect(this.master);
+    this.musicBus.connect(this.musicLevel);
   }
 
   /** Silences everything already scheduled on the music bus (fast fade). */
@@ -57,13 +71,29 @@ export class Synth {
     this.newMusicBus();
   }
 
-  private out(bus?: 'sfx' | 'music'): AudioNode | null {
-    return bus === 'music' ? this.musicBus : this.master;
+  private out(bus?: Bus): AudioNode | null {
+    if (bus === 'music') return this.musicBus;
+    if (bus === 'jingle') return this.musicLevel;
+    return this.sfxLevel;
+  }
+
+  private masterGain(): number {
+    return this.muted ? 0 : this.volume * this.levels.master;
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, 0.02);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.masterGain(), this.ctx.currentTime, 0.02);
+  }
+
+  /** Sets one user volume level (0..1) and applies it immediately. */
+  setLevel(which: 'master' | 'sfx' | 'music', v: number): void {
+    this.levels[which] = Math.max(0, Math.min(1, v));
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const node = which === 'master' ? this.master : which === 'sfx' ? this.sfxLevel : this.musicLevel;
+    const value = which === 'master' ? this.masterGain() : this.levels[which];
+    node?.gain.setTargetAtTime(value, ctx.currentTime, 0.02);
   }
 
   get now(): number {
@@ -74,7 +104,7 @@ export class Synth {
   tone(
     freq: number,
     dur: number,
-    opts: { wave?: Wave; vol?: number; at?: number; slideTo?: number; bus?: 'sfx' | 'music' } = {},
+    opts: { wave?: Wave; vol?: number; at?: number; slideTo?: number; bus?: Bus } = {},
   ): void {
     const ctx = this.ctx;
     const dest = this.out(opts.bus);
@@ -97,7 +127,7 @@ export class Synth {
 
   noise(
     dur: number,
-    opts: { vol?: number; at?: number; cutoff?: number; sweepTo?: number; bus?: 'sfx' | 'music' } = {},
+    opts: { vol?: number; at?: number; cutoff?: number; sweepTo?: number; bus?: Bus } = {},
   ): void {
     const ctx = this.ctx;
     const dest = this.out(opts.bus);
@@ -123,7 +153,7 @@ export class Synth {
   /** Starts/updates a looping modulated tone. Same key = just retune. */
   setLoop(key: string | null, spec?: LoopSpec): void {
     const ctx = this.ctx;
-    if (!ctx || !this.master) return;
+    if (!ctx || !this.sfxLevel) return;
     if (this.loop && (key === null || this.loop.key !== key)) {
       const l = this.loop;
       l.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
@@ -142,7 +172,7 @@ export class Synth {
       lfo.connect(lfoGain).connect(osc.frequency);
       gain.gain.value = 0.0001;
       gain.gain.setTargetAtTime(spec.vol, ctx.currentTime, 0.05);
-      osc.connect(gain).connect(this.master);
+      osc.connect(gain).connect(this.sfxLevel);
       osc.start();
       lfo.start();
       this.loop = { key, osc, lfo, lfoGain, gain };

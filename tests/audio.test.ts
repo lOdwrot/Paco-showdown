@@ -23,3 +23,24 @@ describe('menu theme', () => {
     expect(lens[0]).toBeCloseTo(64 * MENU_THEME.step);
   });
 });
+
+describe('volume settings', () => {
+  it('snaps volume to 10 % steps within 0..100', async () => {
+    const { snapVolume } = await import('../src/audio/audio.ts');
+    expect(snapVolume(0)).toBe(0);
+    expect(snapVolume(44)).toBe(40);
+    expect(snapVolume(45)).toBe(50);
+    expect(snapVolume(-20)).toBe(0);
+    expect(snapVolume(170)).toBe(100);
+    expect(snapVolume(NaN)).toBe(100);
+  });
+});
+
+describe('festive skins', () => {
+  it('pope, santa and elf are selectable Paco skins', async () => {
+    const { PAC_SKINS } = await import('../src/skins/catalog.ts');
+    const ids = PAC_SKINS.map((s) => s.id);
+    for (const id of ['pope', 'santa', 'elf']) expect(ids).toContain(id);
+    for (const s of PAC_SKINS) expect(s.name.length).toBeLessThanOrEqual(14);
+  });
+});

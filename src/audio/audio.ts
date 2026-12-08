@@ -12,6 +12,20 @@ const LOOPS: Record<string, LoopSpec> = {
   siren: { wave: 'sine', base: 520, depth: 110, rate: 4, vol: 0.07 },
 };
 
+export type VolumeKey = 'master' | 'sfx' | 'music';
+export const VOLUME_KEYS: VolumeKey[] = ['master', 'sfx', 'music'];
+
+/** Clamps to 0..100 and rounds to the nearest 10 %. */
+export function snapVolume(percent: number): number {
+  if (!Number.isFinite(percent)) return 100;
+  return Math.max(0, Math.min(100, Math.round(percent / 10) * 10));
+}
+
+function loadVolume(k: VolumeKey): number {
+  const raw = localStorage.getItem(`paco.vol.${k}`);
+  return raw === null ? 100 : snapVolume(Number(raw));
+}
+
 type SoundName = GameEventType | 'blip' | 'select' | 'monsterGulp';
 
 /** Everything the DEV OPTIONS sound test can play. */
@@ -45,6 +59,18 @@ export class GameAudio {
 
   constructor() {
     this.synth.setMuted(localStorage.getItem('paco.muted') === '1');
+    for (const k of VOLUME_KEYS) this.synth.setLevel(k, loadVolume(k) / 100);
+  }
+
+  /** Volume in percent (0..100, steps of 10). */
+  volume(which: VolumeKey): number {
+    return Math.round(this.synth.levels[which] * 100);
+  }
+
+  setVolume(which: VolumeKey, percent: number): void {
+    const p = snapVolume(percent);
+    this.synth.setLevel(which, p / 100);
+    localStorage.setItem(`paco.vol.${which}`, String(p));
   }
 
   unlock(): void {

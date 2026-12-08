@@ -66,6 +66,16 @@ input:focus { outline: none; border-color: var(--yellow); }
 #btn-mute.off { color: #555; text-decoration: line-through; }
 body.in-game #btn-mute { display: none; }
 
+#sound-panel { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); }
+#sound-panel.hidden { display: none; }
+.sound-box { background: #000; border: 3px solid var(--blue); box-shadow: 0 0 16px rgba(42, 60, 255, 0.6); padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; width: min(380px, 92vw); }
+.sound-box h3 { margin: 0; text-align: center; color: var(--yellow); }
+.sound-box .row { justify-content: center; gap: 10px; }
+.vol { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 10px; font-size: 9px; color: #ddd; }
+.vol span { color: var(--yellow); text-align: right; }
+.vol input[type='range'] { width: 100%; accent-color: var(--yellow); cursor: pointer; height: 22px; }
+#btn-mute-toggle.on { border-color: var(--red); color: var(--red); }
+
 .btn.dev { border-color: #444; color: #999; box-shadow: none; }
 .dev-presets { gap: 8px; flex-wrap: wrap; justify-content: center; max-width: min(720px, 94vw); }
 .dev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; width: min(720px, 94vw); font-size: 9px; }
@@ -99,6 +109,7 @@ body.in-game #btn-mute { display: none; }
 #btn-exit { margin-top: 4px; }
 @media (max-width: 760px), (pointer: coarse) {
   #btn-exit { position: fixed; bottom: 14px; left: 14px; z-index: 5; margin: 0; padding: 6px 10px; font-size: 8px; }
+  #btn-sound { position: fixed; bottom: 46px; left: 14px; z-index: 5; margin: 0; padding: 6px 10px; font-size: 8px; }
 }
 
 #dpad { position: fixed; bottom: 14px; right: 14px; display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); }

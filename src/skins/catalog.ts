@@ -27,6 +27,9 @@ export const PAC_SKINS: readonly PacSkin[] = [
   { id: 'cool', name: 'PACO-COOL', body: '#ffe600', blurb: 'Shades on, always' },
   { id: 'queen', name: 'PACO QUEEN', body: '#ffe600', blurb: 'Tiara & royal robe' },
   { id: 'king', name: 'PACO KING', body: '#ffe600', blurb: 'Crown & ermine cape' },
+  { id: 'pope', name: 'PACO POPE', body: '#ffe600', blurb: 'Mitre & holy mantle' },
+  { id: 'santa', name: 'PACO SANTA', body: '#ffe600', blurb: 'Ho-ho-hungry!' },
+  { id: 'elf', name: 'PACO ELF', body: '#ffe600', blurb: "Santa's little helper" },
 ];
 
 export const GHOST_SKINS: readonly GhostSkin[] = [

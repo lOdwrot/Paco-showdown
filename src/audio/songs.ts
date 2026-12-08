@@ -1,4 +1,4 @@
-import { hz, midi, type Synth, type Wave } from './synth.ts';
+import { hz, midi, type Bus, type Synth, type Wave } from './synth.ts';
 
 /**
  * Original jingles (composed for Paco Showdown). A track is a list of
@@ -79,8 +79,9 @@ export function songLength(song: Song): number {
   return max * song.step;
 }
 
-export function playSong(synth: Synth, song: Song, opts: { at?: number; bus?: 'sfx' | 'music' } = {}): void {
+export function playSong(synth: Synth, song: Song, opts: { at?: number; bus?: Bus } = {}): void {
   const at0 = opts.at ?? 0;
+  const bus = opts.bus ?? 'jingle';
   for (const t of song.tracks) {
     let pos = 0;
     for (const tok of t.notes.trim().split(/\s+/)) {
@@ -88,8 +89,8 @@ export function playSong(synth: Synth, song: Song, opts: { at?: number; bus?: 's
       const steps = Number(len ?? 1);
       const at = at0 + pos * song.step;
       if (n !== '-') {
-        if (t.wave === 'noise') synth.noise(0.05, { vol: t.vol, at, cutoff: n === 'X' ? 1800 : 6000, bus: opts.bus });
-        else synth.tone(hz(midi(n!)), steps * song.step * 0.92, { wave: t.wave, vol: t.vol, at, bus: opts.bus });
+        if (t.wave === 'noise') synth.noise(0.05, { vol: t.vol, at, cutoff: n === 'X' ? 1800 : 6000, bus });
+        else synth.tone(hz(midi(n!)), steps * song.step * 0.92, { wave: t.wave, vol: t.vol, at, bus });
       }
       pos += steps;
     }

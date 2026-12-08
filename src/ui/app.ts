@@ -1,4 +1,4 @@
-import { GameAudio, SOUND_TEST } from '../audio/audio.ts';
+import { GameAudio, SOUND_TEST, type VolumeKey } from '../audio/audio.ts';
 import type { Snapshot } from '../game/snapshot.ts';
 import type { Dir } from '../game/types.ts';
 import { Input } from '../input/input.ts';
@@ -371,17 +371,67 @@ export class App {
   // ---------------------------------------------------------------- audio controls
 
   private syncMuteButton: () => void = () => {};
+  private closeSoundPanel: () => void = () => {};
 
   private bindAudioControls(): void {
     const btn = $('#btn-mute');
-    const sync = () => btn.classList.toggle('off', this.audio.muted);
+    const panel = $('#sound-panel');
+    const muteBtn = $('#btn-mute-toggle');
+    const sliders = [...document.querySelectorAll<HTMLInputElement>('[data-vol]')];
+    const sync = () => {
+      btn.classList.toggle('off', this.audio.muted);
+      muteBtn.classList.toggle('on', this.audio.muted);
+      muteBtn.textContent = this.audio.muted ? 'UNMUTE (M)' : 'MUTE (M)';
+      for (const sl of sliders) {
+        const k = sl.dataset.vol as VolumeKey;
+        sl.value = String(this.audio.volume(k));
+        $(`[data-vol-out="${k}"]`).textContent = `${sl.value}%`;
+      }
+    };
     sync();
     this.syncMuteButton = sync;
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
+    for (const sl of sliders)
+      sl.addEventListener('input', () => {
+        this.audio.unlock();
+        this.audio.setVolume(sl.dataset.vol as VolumeKey, Number(sl.value));
+        sync();
+        if (sl.dataset.vol !== 'music') this.audio.play('blip');
+      });
+    muteBtn.addEventListener('click', () => {
       this.audio.unlock();
       this.audio.toggleMute();
       sync();
+    });
+    // Opening the panel during a single-player game pauses it (and resumes on close).
+    let pausedByPanel = false;
+    const open = (e: Event) => {
+      e.stopPropagation();
+      this.audio.unlock();
+      sync();
+      panel.classList.remove('hidden');
+      const s = this.session;
+      if (this.screen === 'game' && s instanceof LocalSession && !s.paused) {
+        s.paused = true;
+        pausedByPanel = true;
+      }
+    };
+    const close = () => {
+      panel.classList.add('hidden');
+      const s = this.session;
+      if (pausedByPanel && s instanceof LocalSession) s.paused = false;
+      pausedByPanel = false;
+      (document.activeElement as HTMLElement | null)?.blur();
+    };
+    this.closeSoundPanel = close;
+    btn.addEventListener('click', open);
+    $('#btn-sound').addEventListener('click', open);
+    $('#btn-sound-close').addEventListener('click', close);
+    panel.addEventListener('click', (e) => {
+      if (e.target === panel) close();
+    });
+    // Escape while a slider has focus never reaches Input.onKey (it ignores inputs).
+    panel.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape') close();
     });
     // Browsers only allow audio after a user gesture: (re)start menu music on gestures.
     const gesture = () => {
@@ -544,6 +594,7 @@ export class App {
       this.audio.toggleMute();
       this.syncMuteButton();
     }
+    if (code === 'Escape' && !$('#sound-panel').classList.contains('hidden')) return this.closeSoundPanel();
     if (this.screen !== 'game' || !this.session) return;
     if (code === 'KeyP' && this.session instanceof LocalSession) this.session.paused = !this.session.paused;
     if (code === 'Escape') this.quit();

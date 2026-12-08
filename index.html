@@ -121,6 +121,7 @@
               <p id="pause-help">P PAUSE</p>
               <p>ESC MENU</p>
             </div>
+            <button class="btn small" id="btn-sound" title="Volume">♪ SOUND</button>
             <button class="btn small" id="btn-exit" data-action="menu">EXIT TO MENU</button>
           </aside>
         </div>
@@ -142,7 +143,19 @@
       </section>
 
       <div id="toast" class="hidden"></div>
-      <button id="btn-mute" title="Music & sound (M)" aria-label="Toggle sound">♪</button>
+      <button id="btn-mute" title="Music & sound" aria-label="Sound settings">♪</button>
+      <div id="sound-panel" class="hidden" role="dialog" aria-label="Sound settings">
+        <div class="sound-box">
+          <h3>SOUND</h3>
+          <label class="vol">MASTER <input type="range" min="0" max="100" step="10" data-vol="master" /> <span data-vol-out="master"></span></label>
+          <label class="vol">MUSIC <input type="range" min="0" max="100" step="10" data-vol="music" /> <span data-vol-out="music"></span></label>
+          <label class="vol">EFFECTS <input type="range" min="0" max="100" step="10" data-vol="sfx" /> <span data-vol-out="sfx"></span></label>
+          <div class="row">
+            <button class="btn small" id="btn-mute-toggle">MUTE (M)</button>
+            <button class="btn small primary" id="btn-sound-close">CLOSE</button>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
