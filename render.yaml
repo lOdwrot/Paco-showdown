@@ -1,0 +1,26 @@
+# Render Blueprint for the Paco Showdown WebSocket game server (server/relay.ts).
+# Deploy: Render dashboard → New → Blueprint → pick this GitHub repo → Apply.
+# The frontend has the URL hard-coded in src/net/wsTransport.ts (RELAY_URL):
+#   wss://paco-showdown-relay.onrender.com   (REST status: https://paco-showdown-relay.onrender.com/status)
+# If Render gives the service a different URL, update RELAY_URL to match.
+services:
+  - type: web
+    name: paco-showdown-relay
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/relay.ts
+    healthCheckPath: /status
+    autoDeploy: true
+    # Only redeploy the server when server code changes.
+    buildFilter:
+      paths:
+        - server/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: 22.23.0

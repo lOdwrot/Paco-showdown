@@ -12,7 +12,7 @@ sounds.
 session/hostRoom.ts, session/clientRoom.ts   ← game protocol (net/protocol.ts), transport-agnostic
 net/transport.ts                             ← HostTransport / ClientTransport / NetFactory
 net/peerTransport.ts   WebRTC via PeerJS (default)
-net/wsTransport.ts     WebSocket via server/relay.ts
+net/wsTransport.ts     WebSocket via server/relay.ts (hosted on Render)
 net/localTransport.ts  BroadcastChannel (same-browser tabs, tests)
 ```
 Pick the transport at runtime with `?net=peer|ws|local`, or at build time with `VITE_NET`.
@@ -28,9 +28,26 @@ Pick the transport at runtime with `?net=peer|ws|local`, or at build time with `
   carrier NATs set `VITE_TURN_URL`, `VITE_TURN_USER`, `VITE_TURN_PASS` at build time to add your own
   TURN relay.
 
-### Switching to a WebSocket server
-1. Run `npm run relay` (Node, `ws`, `PORT` env var, default 8787) somewhere reachable.
-2. Build with `VITE_NET=ws VITE_RELAY_URL=wss://your-relay` or open `?net=ws&relay=wss://…`.
+### WebSocket game server (`server/relay.ts`)
+Players choose the network on the multiplayer screen: **WEBRTC** (peer-to-peer, default) or
+**SERVER** (WebSocket relay). The choice is saved in localStorage; `?net=` overrides it, and
+COPY LINK adds `net=ws` so friends land on the same network. Host and joiners must use the same
+network, because room codes live in separate namespaces.
+
+* The server URL is hard-coded in `src/net/wsTransport.ts` (`RELAY_URL`,
+  `wss://paco-showdown-relay.onrender.com`). Override with `?relay=wss://…` or `VITE_RELAY_URL`.
+* REST: `GET /status` (also `/health`, `/api/status`) returns JSON
+  `{ok, service, version, uptimeSec, rooms, players, connections, time}` with CORS `*`.
+  Render uses it as the health check.
+* The server pings every socket every 25 s so proxies keep idle connections open, and it drops
+  dead ones.
+* Render's free plan sleeps after ~15 min idle. The client retries the connection for up to 75 s,
+  hitting `/status` to wake the server, and the UI shows "WAKING UP GAME SERVER...".
+* Deploy: `render.yaml` is a Render Blueprint (New → Blueprint → this repo). It runs
+  `node server/relay.ts` on Node 22.23 (native TypeScript type stripping) and auto-deploys from
+  `main` when server files change. If Render assigns a different URL, update `RELAY_URL`.
+* Local: `npm run relay` (port 8787), then open `?net=ws&relay=ws://localhost:8787`.
+
 The relay only routes messages. To make the server authoritative instead, run `Match` in Node,
 since `src/game` has no DOM dependencies, and send the same `HostMsg` messages.
 

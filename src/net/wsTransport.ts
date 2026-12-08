@@ -4,7 +4,7 @@ import { Listeners, type ClientTransport, type HostTransport, type NetFactory } 
  * WebSocket transport. Talks to the tiny relay in server/relay.ts which only
  * routes messages between a room's host and its clients (the game still runs
  * on the host browser). Relay URL: ?relay=ws://host:port, VITE_RELAY_URL, or
- * ws(s)://<page host>:8787.
+ * the hard-coded RELAY_URL (our server on Render).
  *
  * Relay wire protocol (JSON):
  *   → {op:'host'}                      ← {op:'hosted', code}
@@ -13,15 +13,24 @@ import { Listeners, type ClientTransport, type HostTransport, type NetFactory } 
  *   → {op:'kick', id}
  *   ← {op:'peerJoin', id} / {op:'peerLeave', id} / {op:'msg', from?, data} / {op:'closed', reason}
  */
+/** The public relay server (deployed from render.yaml). Its REST status endpoint is `${RELAY_URL}/status` over https. */
+export const RELAY_URL = 'wss://paco-showdown-relay.onrender.com';
+
 export function relayUrl(): string {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('relay') : null;
   if (q) return q;
   const env = import.meta.env?.VITE_RELAY_URL as string | undefined;
   if (env) return env;
-  const secure = typeof location !== 'undefined' && location.protocol === 'https:';
-  const host = typeof location !== 'undefined' ? location.hostname : 'localhost';
-  return `${secure ? 'wss' : 'ws'}://${host}:8787`;
+  return RELAY_URL;
 }
+
+/** http(s) URL of the relay's REST status endpoint. */
+export function relayStatusUrl(url: string = relayUrl()): string {
+  return url.replace(/^ws(s?):\/\//, 'http$1://').replace(/\/+$/, '') + '/status';
+}
+
+/** How long we keep retrying the connection: a sleeping free-tier server needs up to ~1 min to wake. */
+const WAKE_TIMEOUT_MS = 75_000;
 
 type RelayIn =
   | { op: 'hosted'; code: string }
@@ -32,12 +41,34 @@ type RelayIn =
   | { op: 'msg'; from?: string; data: unknown }
   | { op: 'closed'; reason: string };
 
-function open(url: string): Promise<WebSocket> {
+function openOnce(url: string): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
     ws.onopen = () => resolve(ws);
-    ws.onerror = () => reject(new Error(`Cannot reach relay at ${url}`));
+    ws.onerror = () => reject(new Error('Cannot reach game server'));
   });
+}
+
+/**
+ * Opens the socket, retrying while the server wakes up. A GET on /status is
+ * fired first: it is what wakes a sleeping Render instance.
+ */
+async function open(url: string, timeoutMs = WAKE_TIMEOUT_MS, onWaiting?: () => void): Promise<WebSocket> {
+  const deadline = Date.now() + timeoutMs;
+  let woke = false;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await openOnce(url);
+    } catch (e) {
+      if (Date.now() >= deadline) throw e;
+      if (!woke) {
+        woke = true;
+        onWaiting?.();
+        if (typeof fetch !== 'undefined') fetch(relayStatusUrl(url), { cache: 'no-store' }).catch(() => {});
+      }
+      await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** attempt, 5000)));
+    }
+  }
 }
 
 function firstReply(ws: WebSocket): Promise<RelayIn> {
@@ -119,11 +150,19 @@ class WsClient implements ClientTransport {
   }
 }
 
-export function createWsFactory(url: () => string = relayUrl): NetFactory {
+export interface WsFactoryOptions {
+  /** Retry window while the server wakes up (ms). */
+  timeoutMs?: number;
+  /** Called once if the first connection attempt fails (server probably asleep). */
+  onWaiting?: () => void;
+}
+
+export function createWsFactory(url: () => string = relayUrl, opts: WsFactoryOptions = {}): NetFactory {
+  const connect = () => open(url(), opts.timeoutMs ?? WAKE_TIMEOUT_MS, opts.onWaiting);
   return {
     kind: 'ws',
     async host() {
-      const ws = await open(url());
+      const ws = await connect();
       const reply = firstReply(ws);
       ws.send(JSON.stringify({ op: 'host' }));
       const m = await reply;
@@ -131,7 +170,7 @@ export function createWsFactory(url: () => string = relayUrl): NetFactory {
       return new WsHost(m.code, ws);
     },
     async join(code: string) {
-      const ws = await open(url());
+      const ws = await connect();
       const reply = firstReply(ws);
       ws.send(JSON.stringify({ op: 'join', code }));
       const m = await reply;

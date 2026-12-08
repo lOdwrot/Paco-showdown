@@ -44,6 +44,12 @@
           <button class="btn primary" data-action="start-single">START</button>
         </div>
         <div class="menu" id="setup-multi">
+          <div class="row net-row">
+            <span class="net-label">NETWORK</span>
+            <button class="btn small net" data-action="net" data-net="peer" title="Direct peer-to-peer connection">WEBRTC</button>
+            <button class="btn small net" data-action="net" data-net="ws" title="Through the Paco Showdown WebSocket server">SERVER</button>
+          </div>
+          <p class="hint">HOST AND FRIENDS MUST PICK THE SAME NETWORK</p>
           <div class="row">
             <button class="btn" data-action="back">BACK</button>
             <button class="btn primary" data-action="host">HOST GAME</button>
@@ -60,6 +66,7 @@
         <h2>ROOM CODE</h2>
         <div class="code-box"><span id="room-code">-----</span> <button class="btn small" data-action="copy">COPY CODE</button> <button class="btn small" data-action="copy-link">COPY LINK</button></div>
         <p class="hint" id="lobby-hint">SHARE THIS CODE WITH FRIENDS</p>
+        <p class="hint" id="lobby-net"></p>
         <ul id="lobby-players" class="players"></ul>
         <h3>YOUR CHARACTER</h3>
         <div id="profile-slot-lobby" class="profile-slot"></div>

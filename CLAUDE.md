@@ -14,7 +14,7 @@ player is Paco and the others are ghosts, over WebRTC. The full spec is in `docs
 | Production build → `dist/` | `npm run build` |
 | E2E smoke (headless Chromium, writes `screenshots/`) | `npm run build && npm run smoke` |
 | Everything CI runs | `npm run check` |
-| Optional WebSocket relay | `npm run relay` (port 8787) |
+| WebSocket game server (local) | `npm run relay` (port 8787, `GET /status`) |
 
 Run `npm run check` before every commit. After any visual or UI change, also run `npm run smoke`
 and look at the PNGs in `screenshots/`.
@@ -24,6 +24,9 @@ and look at the PNGs in `screenshots/`.
 left, skip intro). They're implemented as `DevOptions` in `src/game/match.ts` and tested in
 `tests/dev.test.ts`. When you add a new mechanic, add a dev switch for it too (Match option +
 checkbox in `index.html` `#screen-dev` + `App.DEV_FLAGS`).
+
+Multiplayer network (WEBRTC / SERVER) is picked on the multiplayer setup screen; the server URL is
+hard-coded as `RELAY_URL` in `src/net/wsTransport.ts`.
 
 Useful URL params: `?net=local` (multiplayer between tabs, no network), `?net=ws&relay=ws://host:8787`,
 and `?level=N` (start single player at level N).
@@ -53,7 +56,7 @@ src/net/            transport.ts interfaces + peer (WebRTC/PeerJS), ws (relay), 
 src/render/         Canvas2D renderer, sprites from ASCII pixel maps, maze outline via distance transform, fog of war
 src/audio/          WebAudio synth, original jingles + looping MENU_THEME (songs.ts), GameAudio maps snapshot → sounds
 src/ui/             HTML/CSS screens + App (main loop); carousel.ts = ◀ ▶ character picker (setup + lobby). src/skins/catalog.ts = skin data.
-server/relay.ts     Node WebSocket relay (only routes messages)
+server/relay.ts     Node WebSocket relay (only routes messages) + REST GET /status; deployed to Render via render.yaml
 ```
 Data flow: `input → session.setInput → Match.step (60 Hz fixed) → Snapshot → Renderer + GameAudio`.
 In multiplayer, the host runs the `Match` and broadcasts snapshots at 30 Hz. Clients only send

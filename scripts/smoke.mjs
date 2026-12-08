@@ -163,6 +163,9 @@ try {
     await host.goto(`${BASE}?net=local`);
   await guest.goto(`${BASE}?net=local`);
   await host.click('[data-action=multi]');
+  // Network picker (WebRTC / game server) is on the multiplayer setup screen.
+  assert((await host.locator('[data-net]').count()) === 2, 'network picker missing');
+  await host.screenshot({ path: `${OUT}/05c-multi-setup.png` });
   await host.fill('#nick', 'HOSTY');
   await host.click('[data-action=host]');
   await host.waitForSelector('#screen-lobby:not(.hidden)');

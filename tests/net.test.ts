@@ -131,8 +131,9 @@ describe('multiplayer over the WebSocket relay', () => {
   it('routes lobby and snapshots through server/relay.ts', async () => {
     const { startRelay } = await import('../server/relay.ts');
     const { createWsFactory } = await import('../src/net/wsTransport.ts');
-    const relay = startRelay(18787);
+    const relay = startRelay(18787, '127.0.0.1');
     cleanups.push(() => void relay.close());
+    await relay.ready;
     const f = createWsFactory(() => 'ws://127.0.0.1:18787');
     const hostT = await f.host();
     const host = new HostRoom(hostT, { nick: 'H', pacSkin: 'classic', ghostSkin: 'blaze' });
@@ -144,6 +145,39 @@ describe('multiplayer over the WebSocket relay', () => {
     c.setInput('up');
     await until(() => (host.match as unknown as { inputs: Map<string, string> }).inputs.get(c.myId) === 'up');
     await expect(f.join('NOPE1')).rejects.toThrow('Room not found');
+  });
+});
+
+describe('relay REST status endpoint', () => {
+  it('GET /status reports health, rooms and players', async () => {
+    const { startRelay } = await import('../server/relay.ts');
+    const { createWsFactory, relayStatusUrl } = await import('../src/net/wsTransport.ts');
+    const relay = startRelay(0, '127.0.0.1');
+    cleanups.push(() => void relay.close());
+    const port = await relay.ready;
+    const url = `ws://127.0.0.1:${port}`;
+    expect(relayStatusUrl(url)).toBe(`http://127.0.0.1:${port}/status`);
+    expect(relayStatusUrl('wss://x.example.com/')).toBe('https://x.example.com/status');
+    const get = async () => {
+      const r = await fetch(relayStatusUrl(url));
+      expect(r.status).toBe(200);
+      expect(r.headers.get('access-control-allow-origin')).toBe('*');
+      return (await r.json()) as { ok: boolean; service: string; rooms: number; players: number };
+    };
+    expect(await get()).toMatchObject({ ok: true, service: 'paco-showdown-relay', rooms: 0, players: 0 });
+    const f = createWsFactory(() => url, { timeoutMs: 0 });
+    const h = await f.host();
+    const c = await f.join(h.code);
+    cleanups.push(() => c.close(), () => h.close());
+    await until(() => relay.status().players === 2);
+    expect(await get()).toMatchObject({ rooms: 1, players: 2 });
+    expect((await fetch(`http://127.0.0.1:${port}/nope`)).status).toBe(404);
+  });
+
+  it('gives up with a readable error when the server is unreachable', async () => {
+    const { createWsFactory } = await import('../src/net/wsTransport.ts');
+    const f = createWsFactory(() => 'ws://127.0.0.1:1', { timeoutMs: 0 });
+    await expect(f.host()).rejects.toThrow('Cannot reach game server');
   });
 });
 

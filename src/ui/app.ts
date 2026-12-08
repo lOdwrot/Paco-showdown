@@ -2,7 +2,7 @@ import { GameAudio, SOUND_TEST } from '../audio/audio.ts';
 import type { Snapshot } from '../game/snapshot.ts';
 import type { Dir } from '../game/types.ts';
 import { Input } from '../input/input.ts';
-import { getNetFactory } from '../net/index.ts';
+import { getNetFactory, type NetKind } from '../net/index.ts';
 import { type LobbyPlayer, type Profile, sanitizeNick } from '../net/protocol.ts';
 import { isValidRoomCode, normalizeRoomCode } from '../net/roomCode.ts';
 import { Renderer } from '../render/renderer.ts';
@@ -16,7 +16,7 @@ import { HostRoom } from '../session/hostRoom.ts';
 import { LocalSession } from '../session/localSession.ts';
 import type { GameSession } from '../session/types.ts';
 import { GHOST_SKINS, PAC_SKINS, ghostSkin } from '../skins/catalog.ts';
-import { loadHighScore, loadProfile, saveHighScore, saveProfile } from './storage.ts';
+import { loadHighScore, loadNetKind, loadProfile, saveHighScore, saveNetKind, saveProfile } from './storage.ts';
 
 type Screen = 'title' | 'setup' | 'lobby' | 'dev' | 'game' | 'over';
 const MENU_SCREENS: Screen[] = ['title', 'setup', 'lobby', 'dev'];
@@ -33,6 +33,8 @@ export class App {
   readonly renderer: Renderer;
   readonly input: Input;
   profile: Profile = loadProfile();
+  /** Multiplayer transport chosen on the setup screen: WebRTC (peer) or our WebSocket server (ws). */
+  netKind: NetKind = loadNetKind();
   mode: 'single' | 'multi' | 'hunt' = 'single';
   screen: Screen = 'title';
   session: GameSession | null = null;
@@ -58,6 +60,7 @@ export class App {
     new ResizeObserver(() => this.layout()).observe($('#canvas-box'));
     this.podium = new Podium($<HTMLCanvasElement>('#podium'));
     this.bindButtons();
+    this.setNetKind(this.netKind);
     this.buildProfileEditor();
     this.buildDevScreen();
     this.bindAudioControls();
@@ -109,6 +112,28 @@ export class App {
     }
   }
 
+  /** Selects the multiplayer network (WebRTC or game server) and highlights its button. */
+  setNetKind(k: NetKind): void {
+    this.netKind = k;
+    if (k !== 'local') saveNetKind(k);
+    for (const b of document.querySelectorAll<HTMLElement>('[data-net]'))
+      b.classList.toggle('active', b.dataset.net === k);
+  }
+
+  /** Runs a connect step, warning when it is slow (a sleeping server takes up to a minute to wake). */
+  private async connecting<T>(label: string, work: () => Promise<T>): Promise<T> {
+    this.toast(label);
+    const slow = window.setTimeout(
+      () => this.toast(this.netKind === 'ws' ? 'WAKING UP GAME SERVER... (UP TO 1 MIN)' : 'STILL CONNECTING...'),
+      2500,
+    );
+    try {
+      return await work();
+    } finally {
+      clearTimeout(slow);
+    }
+  }
+
   toast(msg: string): void {
     const t = $('#toast');
     t.textContent = msg;
@@ -128,6 +153,7 @@ export class App {
       if (!btn) return;
       this.audio.unlock();
       this.audio.play('blip');
+      if (btn.dataset.net) return this.setNetKind(btn.dataset.net as NetKind);
       void this.action(btn.dataset.action!);
     });
     $<HTMLInputElement>('#nick').addEventListener('input', (e) => {
@@ -176,6 +202,9 @@ export class App {
         const u = new URL(location.href);
         u.hash = '';
         u.searchParams.set('room', $('#room-code').textContent ?? '');
+        // The joiner must use the same network as the host.
+        if (this.netKind === 'peer') u.searchParams.delete('net');
+        else u.searchParams.set('net', this.netKind);
         void navigator.clipboard?.writeText(u.toString());
         this.toast('LINK COPIED');
         break;
@@ -384,8 +413,7 @@ export class App {
 
   private async host(): Promise<void> {
     try {
-      this.toast('CREATING ROOM...');
-      const t = await getNetFactory().host();
+      const t = await this.connecting('CREATING ROOM...', () => getNetFactory(this.netKind).host());
       const room = new HostRoom(t, this.profile);
       this.room = room;
       room.onLobbyChange = (p) => this.renderLobby(p, room.myId);
@@ -400,8 +428,7 @@ export class App {
     const code = normalizeRoomCode($<HTMLInputElement>('#join-code').value);
     if (!isValidRoomCode(code)) return this.toast('ENTER A 5-CHARACTER ROOM CODE');
     try {
-      this.toast('JOINING...');
-      const t = await getNetFactory().join(code);
+      const t = await this.connecting('JOINING...', () => getNetFactory(this.netKind).join(code));
       const room = new ClientRoom(t, this.profile);
       this.room = room;
       room.onLobbyChange = (p) => this.renderLobby(p, room.myId);
@@ -435,6 +462,7 @@ export class App {
       : room.started
         ? 'WAITING FOR HOST TO RETURN TO THE ROOM...'
         : 'WAITING FOR HOST TO START...';
+    $('#lobby-net').textContent = this.netKind === 'ws' ? 'NETWORK: GAME SERVER' : this.netKind === 'peer' ? 'NETWORK: WEBRTC (P2P)' : 'NETWORK: LOCAL TABS';
     $('#btn-start-multi').classList.toggle('hidden', !host);
     this.renderLobby(room.players, room.myId);
     this.mountProfileEditor('lobby', true);
