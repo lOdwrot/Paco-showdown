@@ -49,6 +49,7 @@ export const GHOST_SKINS: readonly GhostSkin[] = [
   { id: 'gsanta', name: 'GHOST SANTA', body: '#e83838', blurb: 'Ho-ho-BOO!' },
   { id: 'gelf', name: 'GHOST ELF', body: '#90e060', blurb: 'Naughty list helper' },
   { id: 'gdeer', name: 'GHOST DEER', body: '#a06030', blurb: 'Glowing red nose' },
+  { id: 'gginger', name: 'GHOST GINGER', body: '#8a5428', blurb: 'Run, run, fast as you can' },
 ];
 
 /** Default ghost skin per slot for AI ghosts. */

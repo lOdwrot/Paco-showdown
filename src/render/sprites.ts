@@ -256,6 +256,8 @@ interface GhostAccessory {
   top?: Overlay[];
   /** Drawn only in the normal (not frightened) state. */
   face?: Overlay[];
+  /** Pupil colour in the normal look (default blue). */
+  pupil?: string;
 }
 
 const GHOST_ACCESSORIES: Record<string, GhostAccessory> = {
@@ -326,6 +328,18 @@ const GHOST_ACCESSORIES: Record<string, GhostAccessory> = {
     top: [{ x: 4, y: 0, rows: ['B.B......B.B', 'BBB......BBB', '.B........B.', '..BB....BB..'], pal: { B: '#f0d8a0' } }],
     face: [{ x: 9, y: 11, rows: ['RR', 'RR'], pal: { R: '#ff2020' } }],
   },
+  gginger: {
+    pupil: '#60c0ff',
+    top: [
+      { x: 6, y: 3, rows: ['..W.W.W.', 'WW.W.W.W'], pal: { W: '#fff8f0' } }, // forehead icing
+    ],
+    face: [
+      { x: 3, y: 13, rows: ['..W...W...W...', 'WW.WWW.WWW.WWW'], pal: { W: '#fff8f0' } }, // hem icing
+      { x: 3, y: 11, rows: ['R.R', '.R.'], pal: { R: '#ff2040' } }, // icing cheeks
+      { x: 14, y: 11, rows: ['R.R', '.R.'], pal: { R: '#ff2040' } },
+      { x: 9, y: 10, rows: ['G', 'R', 'G'], pal: { G: '#30d040', R: '#ff2040' } }, // gumdrop buttons
+    ],
+  },
   gking: {
     top: [
       { x: 6, y: 0, rows: ['Y..YY..Y', 'YY.YY.YY', 'YRYBBYRY', 'YYYYYYYY'], pal: { Y: '#f0c020', R: '#e02020', B: '#2060ff' } },
@@ -358,7 +372,7 @@ export function ghostFrame(skinId: string, look: GhostLook, dir: Dir, frame: num
       const [px, py] = PUPIL[dir];
       for (const ex of [BX + 2, BX + 8]) {
         g.stamp(EYE_WHITE, ex + sx, BY + 3 + sy, W);
-        g.stamp(['##', '##'], ex + sx + px, BY + 3 + sy + py, '#2121ff');
+        g.stamp(['##', '##'], ex + sx + px, BY + 3 + sy + py, look === 'normal' ? (acc.pupil ?? '#2121ff') : '#2121ff');
       }
     }
     if (look !== 'eyes') for (const o of acc.top ?? []) g.overlay(o);
