@@ -47,3 +47,20 @@ describe('festive skins', () => {
     expect(new Set(ghost).size).toBe(ghost.length);
   });
 });
+
+describe('festive (Christmas) mode', () => {
+  it('only the Christmas skins are festive', async () => {
+    const { isFestiveSkin } = await import('../src/skins/catalog.ts');
+    for (const id of ['santa', 'elf', 'reindeer', 'gingerbread', 'gsanta', 'gelf', 'gdeer', 'gginger'])
+      expect(isFestiveSkin(id)).toBe(true);
+    for (const id of ['classic', 'pope', 'king', 'blaze', 'gpope', 'nope']) expect(isFestiveSkin(id)).toBe(false);
+  });
+  it('festive intro fits the intro freeze and the theme loops seamlessly', async () => {
+    const { XMAS_INTRO, XMAS_THEME } = await import('../src/audio/songs.ts');
+    expect(songLength(XMAS_INTRO)).toBeLessThanOrEqual(PHASE.introTime);
+    expect(songLength(XMAS_INTRO)).toBeGreaterThan(PHASE.introTime - 0.6);
+    const lens = XMAS_THEME.tracks.map((t) => songLength({ step: XMAS_THEME.step, tracks: [t] }));
+    expect(new Set(lens).size).toBe(1);
+    expect(lens[0]).toBeCloseTo(64 * XMAS_THEME.step);
+  });
+});

@@ -179,6 +179,93 @@ export const MONSTER_THEME: Song = {
   ],
 };
 
+/*
+ * Festive (Christmas) set – used instead of the normal tunes while the player has
+ * a Christmas skin picked (santa, elf, reindeer, gingerbread). Original C-major
+ * tunes with sleigh bells (high noise hits) and a glockenspiel sparkle on top.
+ */
+
+/** Festive menu theme: 4 bars × 16 steps; loops seamlessly. */
+export const XMAS_THEME: Song = {
+  step: 0.13,
+  tracks: [
+    {
+      wave: 'square',
+      vol: 0.085,
+      notes:
+        'G4:2 C5:2 E5:2 G5:2 A5:3 G5 E5:4 ' +
+        'F5:2 A5:2 G5:2 E5:2 D5:2 E5:2 C5:4 ' +
+        'G4:2 C5:2 E5:2 G5:2 C6:3 B5 A5:4 ' +
+        'F5:2 D5:2 G5:2 B4:2 C5:8',
+    },
+    {
+      wave: 'triangle',
+      vol: 0.22,
+      notes:
+        'C3:4 G2:4 C3:4 G2:4 ' +
+        'F2:4 C3:4 G2:4 C3:4 ' +
+        'C3:4 G2:4 A2:4 E2:4 ' +
+        'F2:4 G2:4 C3:8',
+    },
+    {
+      wave: 'sine',
+      vol: 0.05,
+      notes:
+        '- G6 - E6 - C7 - G6 - A6 - G6 - E6 - C7 ' +
+        '- A6 - F6 - C7 - A6 - G6 - B6 - D7 - G6 ' +
+        '- G6 - E6 - C7 - G6 - A6 - E6 - C7 - A6 ' +
+        '- A6 - F6 - B6 - G6 - E6 - G6 - C7:3',
+    },
+    {
+      wave: 'noise',
+      vol: 0.035,
+      notes: 'h - h h h - h h '.repeat(8),
+    },
+  ],
+};
+
+/** Festive intro jingle (same length rules as INTRO). */
+export const XMAS_INTRO: Song = {
+  step: 0.13,
+  tracks: [
+    {
+      wave: 'square',
+      vol: 0.15,
+      notes: 'C5 E5 G5 C6 B5 G5 A5:2 F5 A5 C6 F6 E6 C6 D6:2 C6 G5 E5 G5 A5 F5 D5 F5 E5:2 G5:2 C6:4',
+    },
+    { wave: 'triangle', vol: 0.3, notes: 'C3:4 G2:4 F2:4 G2:4 C3:4 F2:4 G2:4 C3:4' },
+    { wave: 'sine', vol: 0.07, notes: '-:4 G6 E6 C7 -:5 A6 F6 C7 -:5 G6 E6 C7 -:5 C7 E7 G7 C8' },
+    { wave: 'noise', vol: 0.04, notes: 'h - h h '.repeat(7) + 'h:4' },
+  ],
+};
+
+export const XMAS_LEVEL_CLEAR: Song = {
+  step: 0.09,
+  tracks: [
+    { wave: 'square', vol: 0.14, notes: 'G5 E5 C6 G5 E6 C6 G6 E6 C7:6' },
+    { wave: 'triangle', vol: 0.25, notes: 'C3:4 G3:4 C4:6' },
+    { wave: 'sine', vol: 0.08, notes: '- C7 - E7 - G7 - C8 E7:6' },
+    { wave: 'noise', vol: 0.04, notes: 'h h h h h h h h h:6' },
+  ],
+};
+
+export const XMAS_GAME_OVER: Song = {
+  step: 0.16,
+  tracks: [
+    { wave: 'square', vol: 0.14, notes: 'G5 - E5 - C5 - D5:2 B4:2 C5:6' },
+    { wave: 'triangle', vol: 0.28, notes: 'C3:4 A2:4 G2:4 C2:6' },
+    { wave: 'sine', vol: 0.06, notes: 'G6 - E6 - C6 - D6:2 B5:2 C6:6' },
+  ],
+};
+
+export const XMAS_ROLE_STING: Song = {
+  step: 0.08,
+  tracks: [
+    { wave: 'square', vol: 0.13, notes: 'C5 E5 G5 C6:3' },
+    { wave: 'sine', vol: 0.08, notes: '- - - C7 G7 C8' },
+  ],
+};
+
 /** Loops a song on the synth's music bus until stopped. */
 export class MusicPlayer {
   private current: Song | null = null;

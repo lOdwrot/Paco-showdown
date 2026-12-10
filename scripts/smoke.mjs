@@ -63,7 +63,13 @@ try {
   await p.screenshot({ path: `${OUT}/01-title.png` });
   await p.click('[data-action=single]');
   await p.fill('#nick', 'TESTER');
+  // Christmas skin → pixel snowfall on the character select screen.
+  await pick(p, 'pac', 'santa');
+  await sleep(600);
+  assert(await p.isVisible('#snow'), 'snow should fall with a festive skin');
+  await p.screenshot({ path: `${OUT}/02b-setup-festive.png` });
   await pick(p, 'pac', 'president');
+  assert(!(await p.isVisible('#snow')), 'snow should stop with a normal skin');
   await p.screenshot({ path: `${OUT}/02-setup.png` });
   await p.click('[data-action=start-single]');
   await sleep(1500);

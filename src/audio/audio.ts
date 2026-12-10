@@ -1,7 +1,10 @@
 import type { Snapshot } from '../game/snapshot.ts';
 import type { GameEventType } from '../game/types.ts';
 import type { LoopSpec } from './synth.ts';
-import { GAME_OVER, HEART_FANFARE, INTRO, LEVEL_CLEAR, MENU_THEME, MONSTER_THEME, MusicPlayer, ROLE_STING, playSong, type Song } from './songs.ts';
+import {
+  GAME_OVER, HEART_FANFARE, INTRO, LEVEL_CLEAR, MENU_THEME, MONSTER_THEME, MusicPlayer, ROLE_STING,
+  XMAS_GAME_OVER, XMAS_INTRO, XMAS_LEVEL_CLEAR, XMAS_ROLE_STING, XMAS_THEME, playSong, type Song,
+} from './songs.ts';
 import { Synth } from './synth.ts';
 
 /** Looping background sounds, keyed by name (used by the game and the dev sound test). */
@@ -38,6 +41,7 @@ export const SOUND_TEST = {
   music: [
     ['MENU THEME', MENU_THEME],
     ['MONSTER THEME', MONSTER_THEME],
+    ['XMAS THEME', XMAS_THEME],
   ] as [string, Song][],
   loops: ['siren', 'fright', 'eyes', 'monster'],
 };
@@ -56,6 +60,8 @@ export class GameAudio {
   private soundTest = false;
   private smashCombo = 0;
   private lastSmashAt = 0;
+  /** Christmas skin picked: festive music, jingles and bell-flavoured effects. */
+  private festiveOn = false;
 
   constructor() {
     this.synth.setMuted(localStorage.getItem('paco.muted') === '1');
@@ -83,11 +89,39 @@ export class GameAudio {
     return this.synth.muted;
   }
 
+  get festive(): boolean {
+    return this.festiveOn;
+  }
+
+  /** Switches the festive (Christmas) sound set; a playing menu theme swaps to match. */
+  setFestive(on: boolean): void {
+    if (on === this.festiveOn) return;
+    this.festiveOn = on;
+    const p = this.music.playing;
+    if (!this.soundTest && (p === MENU_THEME || p === XMAS_THEME)) this.music.play(this.menuTheme);
+  }
+
+  /** The menu loop for the current sound set. */
+  get menuTheme(): Song {
+    return this.festiveOn ? XMAS_THEME : MENU_THEME;
+  }
+
   /** Menu theme on/off (menus call this; starting a game stops it). */
   menuMusic(on: boolean): void {
     if (this.soundTest) return;
-    if (on) this.music.play(MENU_THEME);
+    if (on) this.music.play(this.menuTheme);
     else this.music.stop();
+  }
+
+  /** Little glockenspiel "ding": a sine tone with a quiet octave overtone. */
+  private bell(freq: number, at = 0, vol = 0.1, len = 0.35): void {
+    this.synth.tone(freq, len, { wave: 'sine', vol, at });
+    this.synth.tone(freq * 2, len * 0.6, { wave: 'sine', vol: vol * 0.35, at });
+  }
+
+  /** A couple of sleigh-bell shakes (bright noise hits). */
+  private sleigh(at = 0, hits = 3, vol = 0.12): void {
+    for (let i = 0; i < hits; i++) this.synth.noise(0.05, { vol, at: at + i * 0.045, cutoff: 7000 });
   }
 
   /** Dev sound test: plays one sound by name, a looping song, a background loop, or stops everything. */
@@ -164,6 +198,7 @@ export class GameAudio {
   }
 
   play(type: SoundName): void {
+    if (this.festiveOn && this.playFestive(type)) return;
     const sy = this.synth;
     switch (type) {
       case 'intro':
@@ -237,6 +272,55 @@ export class GameAudio {
         sy.tone(660, 0.06, { vol: 0.12 });
         sy.tone(1320, 0.08, { vol: 0.12, at: 0.06 });
         break;
+    }
+  }
+
+  /** Christmas variants of sounds; returns false to fall back to the normal sound. */
+  private playFestive(type: SoundName): boolean {
+    const sy = this.synth;
+    switch (type) {
+      case 'intro':
+        playSong(sy, XMAS_INTRO);
+        return true;
+      case 'levelClear':
+        playSong(sy, XMAS_LEVEL_CLEAR);
+        return true;
+      case 'gameOver':
+        playSong(sy, XMAS_GAME_OVER);
+        return true;
+      case 'roleReveal':
+        playSong(sy, XMAS_ROLE_STING);
+        return true;
+      case 'ready':
+        this.bell(1047, 0, 0.12);
+        this.bell(1568, 0.1, 0.12);
+        this.sleigh(0.05);
+        return true;
+      case 'dot':
+        // Normal waka plus a tiny high bell tick on every other dot.
+        this.waka = !this.waka;
+        sy.tone(this.waka ? 220 : 480, 0.09, { wave: 'triangle', vol: 0.3, slideTo: this.waka ? 480 : 220 });
+        if (this.waka) this.bell(2093, 0, 0.035, 0.12);
+        return true;
+      case 'power':
+        [1047, 1319, 1568, 2093].forEach((f, i) => this.bell(f, i * 0.06, 0.1, 0.25));
+        this.sleigh(0, 4, 0.1);
+        return true;
+      case 'ghostEaten':
+        sy.tone(180, 0.3, { vol: 0.14, slideTo: 1800 });
+        this.bell(2093, 0.22, 0.1);
+        this.bell(2637, 0.3, 0.08);
+        return true;
+      case 'blip':
+        this.bell(1760, 0, 0.09, 0.15);
+        return true;
+      case 'select':
+        this.bell(1319, 0, 0.1, 0.2);
+        this.bell(1976, 0.07, 0.1, 0.3);
+        this.sleigh(0.02, 3, 0.08);
+        return true;
+      default:
+        return false;
     }
   }
 }

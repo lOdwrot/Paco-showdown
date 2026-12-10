@@ -15,7 +15,8 @@ import { ClientRoom } from '../session/clientRoom.ts';
 import { HostRoom } from '../session/hostRoom.ts';
 import { LocalSession } from '../session/localSession.ts';
 import type { GameSession } from '../session/types.ts';
-import { GHOST_SKINS, PAC_SKINS, ghostSkin } from '../skins/catalog.ts';
+import { GHOST_SKINS, PAC_SKINS, ghostSkin, isFestiveSkin } from '../skins/catalog.ts';
+import { Snow } from './snow.ts';
 import { loadHighScore, loadNetKind, loadProfile, saveHighScore, saveNetKind, saveProfile } from './storage.ts';
 
 type Screen = 'title' | 'setup' | 'lobby' | 'dev' | 'game' | 'over';
@@ -46,6 +47,7 @@ export class App {
   private podium!: Podium;
   private pacCarousel!: Carousel;
   private ghostCarousel!: Carousel;
+  private snow = new Snow($<HTMLCanvasElement>('#snow'));
   /** Dev options of the running/last dev game (null = normal game). */
   private devGame: { dev: DevOptions; level: number } | null = null;
 
@@ -105,6 +107,7 @@ export class App {
       $(`#screen-${id}`).classList.toggle('hidden', id !== s);
     document.body.classList.toggle('in-game', s === 'game');
     this.audio.endSoundTest();
+    this.updateFestive();
     this.audio.menuMusic(MENU_SCREENS.includes(s));
     if (s === 'game') {
       this.layout();
@@ -252,13 +255,28 @@ export class App {
     this.ghostCarousel = new Carousel($('.carousel[data-kind=ghost]'), 'ghost', GHOST_SKINS, 'GHOST');
     const changed = () => {
       this.audio.unlock();
-      this.audio.play('select');
       this.profile.pacSkin = this.pacCarousel.value;
       this.profile.ghostSkin = this.ghostCarousel.value;
       this.profileChanged();
+      this.updateFestive();
+      this.audio.play('select');
     };
     this.pacCarousel.onChange = changed;
     this.ghostCarousel.onChange = changed;
+  }
+
+  /**
+   * Christmas mode: on when a skin the player can end up playing is a festive one
+   * (single = Paco, hunt = ghost, multiplayer = either). Switches the sound set.
+   */
+  private festive(): boolean {
+    const pac = isFestiveSkin(this.profile.pacSkin);
+    const ghost = isFestiveSkin(this.profile.ghostSkin);
+    return this.mode === 'single' ? pac : this.mode === 'hunt' ? ghost : pac || ghost;
+  }
+
+  private updateFestive(): void {
+    this.audio.setFestive(this.festive());
   }
 
   /** Moves the single nick + carousels editor into the setup or lobby screen. */
@@ -614,10 +632,13 @@ export class App {
     this.time += dt;
     if (this.screen === 'title') this.drawAttract();
     if (this.screen === 'over') this.podium.draw(dt);
-    if (this.screen === 'setup' || this.screen === 'lobby') {
+    const picking = this.screen === 'setup' || this.screen === 'lobby';
+    if (picking) {
       this.pacCarousel.draw(this.time);
       this.ghostCarousel.draw(this.time);
     }
+    this.snow.setActive(picking && this.audio.festive);
+    this.snow.draw(dt, this.time);
     const s = this.session;
     if (!s || this.screen !== 'game') return;
     s.setInput(this.input.dir);

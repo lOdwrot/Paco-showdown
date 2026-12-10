@@ -9,6 +9,8 @@ export interface PacSkin {
   name: string;
   body: string;
   blurb: string;
+  /** Christmas skin: picking it switches the game to festive music, sounds and snow. */
+  festive?: boolean;
 }
 
 export interface GhostSkin {
@@ -16,6 +18,7 @@ export interface GhostSkin {
   name: string;
   body: string;
   blurb: string;
+  festive?: boolean;
 }
 
 export const PAC_SKINS: readonly PacSkin[] = [
@@ -28,10 +31,10 @@ export const PAC_SKINS: readonly PacSkin[] = [
   { id: 'queen', name: 'PACO QUEEN', body: '#ffe600', blurb: 'Tiara & royal robe' },
   { id: 'king', name: 'PACO KING', body: '#ffe600', blurb: 'Crown & ermine cape' },
   { id: 'pope', name: 'PACO POPE', body: '#ffe600', blurb: 'Mitre & holy mantle' },
-  { id: 'santa', name: 'PACO SANTA', body: '#ffe600', blurb: 'Ho-ho-hungry!' },
-  { id: 'elf', name: 'PACO ELF', body: '#ffe600', blurb: "Santa's little helper" },
-  { id: 'reindeer', name: 'PACO REINDEER', body: '#c88040', blurb: 'Antlers & a red nose' },
-  { id: 'gingerbread', name: 'PACO GINGER', body: '#8a5428', blurb: 'Iced, spiced & angry' },
+  { id: 'santa', name: 'PACO SANTA', body: '#ffe600', blurb: 'Ho-ho-hungry!', festive: true },
+  { id: 'elf', name: 'PACO ELF', body: '#ffe600', blurb: "Santa's little helper", festive: true },
+  { id: 'reindeer', name: 'PACO REINDEER', body: '#c88040', blurb: 'Antlers & a red nose', festive: true },
+  { id: 'gingerbread', name: 'PACO GINGER', body: '#8a5428', blurb: 'Iced, spiced & angry', festive: true },
 ];
 
 export const GHOST_SKINS: readonly GhostSkin[] = [
@@ -46,10 +49,10 @@ export const GHOST_SKINS: readonly GhostSkin[] = [
   { id: 'gqueen', name: 'GHOST QUEEN', body: '#40c890', blurb: 'Haunts with grace' },
   { id: 'gking', name: 'GHOST KING', body: '#d02870', blurb: 'Rules the maze' },
   { id: 'gpope', name: 'GHOST POPE', body: '#c8b8f0', blurb: 'Holy haunting' },
-  { id: 'gsanta', name: 'GHOST SANTA', body: '#e83838', blurb: 'Ho-ho-BOO!' },
-  { id: 'gelf', name: 'GHOST ELF', body: '#90e060', blurb: 'Naughty list helper' },
-  { id: 'gdeer', name: 'GHOST DEER', body: '#a06030', blurb: 'Glowing red nose' },
-  { id: 'gginger', name: 'GHOST GINGER', body: '#8a5428', blurb: 'Run, run, fast as you can' },
+  { id: 'gsanta', name: 'GHOST SANTA', body: '#e83838', blurb: 'Ho-ho-BOO!', festive: true },
+  { id: 'gelf', name: 'GHOST ELF', body: '#90e060', blurb: 'Naughty list helper', festive: true },
+  { id: 'gdeer', name: 'GHOST DEER', body: '#a06030', blurb: 'Glowing red nose', festive: true },
+  { id: 'gginger', name: 'GHOST GINGER', body: '#8a5428', blurb: 'Run, run, fast as you can', festive: true },
 ];
 
 /** Default ghost skin per slot for AI ghosts. */
@@ -79,4 +82,9 @@ export function assignGhostSkins(owners: (string | null)[], chosen: Map<string, 
     used.add(free);
     return free;
   });
+}
+
+/** True when the skin is one of the Christmas ones (santa, elf, reindeer, gingerbread). */
+export function isFestiveSkin(id: string): boolean {
+  return [...PAC_SKINS, ...GHOST_SKINS].some((s) => s.id === id && s.festive === true);
 }
