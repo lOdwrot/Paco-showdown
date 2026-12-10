@@ -38,7 +38,7 @@ function watch(page, name) {
 }
 /** Clicks a carousel's ▶ until it shows `id`. */
 async function pick(page, kind, id) {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 40; i++) {
     if ((await page.getAttribute(`.carousel[data-kind=${kind}]`, 'data-value')) === id) return;
     await page.click(`.carousel[data-kind=${kind}] .arrow[data-step="1"]`);
   }
