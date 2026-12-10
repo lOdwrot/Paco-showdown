@@ -129,6 +129,18 @@ const PAC_ACCESSORIES: Record<string, PacAccessory> = {
       { x: 3, y: 7, rows: ['DD', 'D.'], pal: { D: '#7a4818' } }, // ear
     ],
   },
+  gingerbread: {
+    eye: false,
+    overlays: [
+      // White icing zigzag across the forehead.
+      { x: 4, y: 5, rows: ['....W', '..WW.', '..W..', 'WW...', 'W....'], pal: { W: '#fff8f0' } },
+      { x: 10, y: 5, rows: ['.BB', 'WW.', 'WK.'], pal: { B: '#60c0ff', W: '#fff8f0', K: K } }, // angry brow + iced eye
+      { x: 5, y: 9, rows: ['R.R.R', '.R.R.'], pal: { R: '#ff2040' } }, // red icing teeth
+      { x: 11, y: 12, rows: ['G.', '.R'], pal: { G: '#30d040', R: '#ff2040' } }, // gumdrop buttons
+      { x: 5, y: 13, rows: ['.B...B.', 'B.B.B.B'], pal: { B: '#60c0ff' } }, // blue icing
+      { x: 7, y: 15, rows: ['WWWWWWW'], pal: { W: '#fff8f0' } }, // white icing
+    ],
+  },
   elf: {
     eye: true,
     overlays: [

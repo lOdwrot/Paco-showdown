@@ -41,7 +41,7 @@ describe('festive skins', () => {
     const { PAC_SKINS, GHOST_SKINS } = await import('../src/skins/catalog.ts');
     const pac = PAC_SKINS.map((s) => s.id);
     const ghost = GHOST_SKINS.map((s) => s.id);
-    for (const id of ['pope', 'santa', 'elf', 'reindeer']) expect(pac).toContain(id);
+    for (const id of ['pope', 'santa', 'elf', 'reindeer', 'gingerbread']) expect(pac).toContain(id);
     for (const id of ['gpope', 'gsanta', 'gelf', 'gdeer']) expect(ghost).toContain(id);
     for (const s of [...PAC_SKINS, ...GHOST_SKINS]) expect(s.name.length).toBeLessThanOrEqual(14);
     expect(new Set(ghost).size).toBe(ghost.length);

@@ -31,6 +31,7 @@ export const PAC_SKINS: readonly PacSkin[] = [
   { id: 'santa', name: 'PACO SANTA', body: '#ffe600', blurb: 'Ho-ho-hungry!' },
   { id: 'elf', name: 'PACO ELF', body: '#ffe600', blurb: "Santa's little helper" },
   { id: 'reindeer', name: 'PACO REINDEER', body: '#c88040', blurb: 'Antlers & a red nose' },
+  { id: 'gingerbread', name: 'PACO GINGER', body: '#8a5428', blurb: 'Iced, spiced & angry' },
 ];
 
 export const GHOST_SKINS: readonly GhostSkin[] = [
