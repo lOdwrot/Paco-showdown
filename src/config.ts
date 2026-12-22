@@ -14,6 +14,30 @@ export const SIM_HZ = 60;
 export const SIM_DT = 1 / SIM_HZ;
 export const SNAPSHOT_HZ = 30;
 
+/** Online play (game server). Times in simulation ticks (1/60 s) unless noted. */
+export const NETCODE = {
+  /** Other characters are shown this far behind the newest snapshot, to ride out jitter and loss. */
+  interpDelay: 4,
+  /** Inputs are timed to reach the server this much before they are due. */
+  inputMargin: 2,
+  /** Stop predicting when the server has been silent for this long. */
+  maxPredict: 45,
+  /** Inputs may be scheduled at most this far ahead. */
+  maxInputLead: 60,
+  /** Corrections of the own character fade out with this time constant (seconds). */
+  smoothTime: 0.08,
+  /** Jumps longer than this (tiles) are shown at once: tunnels, respawns. */
+  snapDistance: 2.5,
+  /** Seconds a vanished player may take to come back before an AI replaces them. */
+  dropGrace: 3,
+  /** Seconds a place in the lobby (or an abandoned room) is kept, e.g. while the host shares the code. */
+  seatGrace: 120,
+  /** Seconds a player's browser keeps trying to get back in. */
+  reconnectTime: 30,
+  /** Seconds without snapshots until the browser assumes the connection is dead. */
+  silence: 3,
+} as const;
+
 export const SCORE = {
   dot: 10,
   powerBall: 10,
