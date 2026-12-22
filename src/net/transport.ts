@@ -3,7 +3,7 @@
  * WebRTC (PeerJS) for a WebSocket relay or BroadcastChannel is a factory change.
  * Messages are plain JSON-serialisable values; validation happens in protocol.ts.
  *
- * To add a transport: implement NetFactory and register it in net/index.ts.
+ * To add a transport: implement P2PFactory or ServerFactory and register it in net/index.ts.
  */
 export interface HostTransport {
   /** Room code clients use to join. */
@@ -25,13 +25,25 @@ export interface ClientTransport {
   close(): void;
 }
 
-export interface NetFactory {
+interface BaseFactory {
   readonly kind: NetKind;
-  /** Creates a room and resolves once clients can join. */
-  host(): Promise<HostTransport>;
   /** Connects to a room; rejects with a readable Error if it can't. */
   join(code: string): Promise<ClientTransport>;
 }
+
+/** The creator's browser runs the match (WebRTC, local tabs). */
+export interface P2PFactory extends BaseFactory {
+  /** Creates a room and resolves once clients can join. */
+  host(): Promise<HostTransport>;
+}
+
+/** The game server runs the match; the creator is a client like everyone else. */
+export interface ServerFactory extends BaseFactory {
+  /** Creates a room on the server and joins it as its owner. */
+  create(): Promise<{ code: string; transport: ClientTransport }>;
+}
+
+export type NetFactory = P2PFactory | ServerFactory;
 
 export type NetKind = 'peer' | 'ws' | 'http' | 'local';
 

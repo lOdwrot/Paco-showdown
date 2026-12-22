@@ -2,8 +2,8 @@ import { GameAudio, SOUND_TEST, type VolumeKey } from '../audio/audio.ts';
 import type { Snapshot } from '../game/snapshot.ts';
 import type { Dir } from '../game/types.ts';
 import { Input } from '../input/input.ts';
-import { getNetFactory, type NetKind } from '../net/index.ts';
-import { type LobbyPlayer, type Profile, sanitizeNick } from '../net/protocol.ts';
+import { getNetFactory, type ClientTransport, type NetKind } from '../net/index.ts';
+import { type Profile, sanitizeNick } from '../net/protocol.ts';
 import { isValidRoomCode, normalizeRoomCode } from '../net/roomCode.ts';
 import { Renderer } from '../render/renderer.ts';
 import { SPRITE, ghostFrame, pacFrame } from '../render/sprites.ts';
@@ -213,10 +213,7 @@ export class App {
         break;
       }
       case 'start-multi':
-        if (this.room instanceof HostRoom) {
-          this.room.start({ highScore: loadHighScore() });
-          this.startGame(this.room);
-        }
+        if (this.room?.isOwner) this.room.start({ highScore: loadHighScore() });
         break;
       case 'leave':
       case 'menu':
@@ -481,11 +478,20 @@ export class App {
 
   private async host(): Promise<void> {
     try {
-      const t = await this.connecting('CREATING ROOM...', () => getNetFactory(this.netKind).host());
-      const room = new HostRoom(t, this.profile);
-      this.room = room;
-      room.onLobbyChange = (p) => this.renderLobby(p, room.myId);
-      this.enterLobby(room);
+      const net = getNetFactory(this.netKind);
+      if ('create' in net) {
+        // Game server: it runs the match, we join our own room like everyone else.
+        const { code, transport } = await this.connecting('CREATING ROOM...', () => net.create());
+        this.openClientRoom(transport, code);
+      } else {
+        const t = await this.connecting('CREATING ROOM...', () => net.host());
+        const room = new HostRoom(t, this.profile);
+        this.room = room;
+        room.onLobbyChange = () => this.renderLobby(room);
+        room.onStart = () => this.startGame(room);
+        $('#room-code').textContent = room.code;
+        this.enterLobby(room);
+      }
       $('#toast').classList.add('hidden');
     } catch (e) {
       this.toast(String((e as Error).message ?? e).toUpperCase());
@@ -497,42 +503,43 @@ export class App {
     if (!isValidRoomCode(code)) return this.toast('ENTER A 5-CHARACTER ROOM CODE');
     try {
       const t = await this.connecting('JOINING...', () => getNetFactory(this.netKind).join(code));
-      const room = new ClientRoom(t, this.profile);
-      this.room = room;
-      room.onLobbyChange = (p) => this.renderLobby(p, room.myId);
-      room.onStart = () => this.startGame(room);
-      room.onClosed = (reason) => {
-        if (this.room !== room) return;
-        this.toast(reason.toUpperCase());
-        if (this.screen !== 'over') this.quit(false);
-        else $('#btn-room').classList.add('hidden');
-      };
-      room.onReset = () => {
-        if (this.room !== room) return;
-        if (this.screen === 'lobby') this.enterLobby(room);
-        // Reset can overtake the final snapshot on a laggy link: show the results we have.
-        else if (this.screen === 'game' && this.lastSnap) this.gameOver(this.lastSnap);
-      };
-      $('#room-code').textContent = code;
-      this.enterLobby(room);
+      this.openClientRoom(t, code);
       $('#toast').classList.add('hidden');
     } catch (e) {
       this.toast(String((e as Error).message ?? e).toUpperCase());
     }
   }
 
+  private openClientRoom(t: ClientTransport, code: string): void {
+    const room = new ClientRoom(t, this.profile);
+    this.room = room;
+    room.onLobbyChange = () => {
+      if (this.room !== room) return;
+      this.renderLobby(room);
+      // The owner left while we were waiting for them to reopen the room: that's our job now.
+      if (this.screen === 'lobby' && room.isOwner && room.started) room.backToLobby();
+    };
+    room.onStart = () => this.startGame(room);
+    room.onClosed = (reason) => {
+      if (this.room !== room) return;
+      this.toast(reason.toUpperCase());
+      if (this.screen !== 'over') this.quit(false);
+      else $('#btn-room').classList.add('hidden');
+    };
+    room.onReset = () => {
+      if (this.room !== room) return;
+      if (this.screen === 'lobby') this.enterLobby(room);
+      // Reset can overtake the final snapshot on a laggy link: show the results we have.
+      else if (this.screen === 'game' && this.lastSnap) this.gameOver(this.lastSnap);
+    };
+    $('#room-code').textContent = code;
+    this.enterLobby(room);
+  }
+
   /** Shows the lobby of the current room (first time and after every finished match). */
   private enterLobby(room: HostRoom | ClientRoom): void {
-    const host = room instanceof HostRoom;
-    if (host) $('#room-code').textContent = room.code;
-    $('#lobby-hint').textContent = host
-      ? 'SHARE THIS CODE WITH FRIENDS (MAX 5 PLAYERS)'
-      : room.started
-        ? 'WAITING FOR HOST TO RETURN TO THE ROOM...'
-        : 'WAITING FOR HOST TO START...';
     $('#lobby-net').textContent = this.netKind === 'ws' || this.netKind === 'http' ? 'NETWORK: GAME SERVER' : this.netKind === 'peer' ? 'NETWORK: WEBRTC (P2P)' : 'NETWORK: LOCAL TABS';
-    $('#btn-start-multi').classList.toggle('hidden', !host);
-    this.renderLobby(room.players, room.myId);
+    this.renderLobby(room);
     this.mountProfileEditor('lobby', true);
     this.show('lobby');
   }
@@ -541,7 +548,7 @@ export class App {
   private backToRoom(): void {
     const room = this.room;
     if (!room || (room instanceof ClientRoom && room.closed)) return this.quit(false);
-    if (room instanceof HostRoom) room.backToLobby();
+    if (room.isOwner) room.backToLobby();
     this.session = null;
     this.lastSnap = null;
     this.audio.stop();
@@ -549,7 +556,16 @@ export class App {
     this.enterLobby(room);
   }
 
-  private renderLobby(players: LobbyPlayer[], myId: string): void {
+  /** Player list plus the owner-only controls (in a server room the owner can change). */
+  private renderLobby(room: HostRoom | ClientRoom): void {
+    const { players, myId } = room;
+    const waiting = room instanceof ClientRoom && room.started;
+    $('#btn-start-multi').classList.toggle('hidden', !room.isOwner || waiting);
+    $('#lobby-hint').textContent = room.isOwner
+      ? 'SHARE THIS CODE WITH FRIENDS (MAX 5 PLAYERS)'
+      : waiting
+        ? 'WAITING FOR HOST TO RETURN TO THE ROOM...'
+        : 'WAITING FOR HOST TO START...';
     const ul = $('#lobby-players');
     ul.innerHTML = '';
     for (const p of players) {

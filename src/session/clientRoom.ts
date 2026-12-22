@@ -37,6 +37,21 @@ export class ClientRoom implements GameSession {
     this.send({ t: 'hello', v: PROTOCOL_VERSION, profile });
   }
 
+  /** We own this server room: we start matches and reopen the lobby. Never true when a player's browser hosts. */
+  get isOwner(): boolean {
+    return this.players.some((p) => p.id === this.myId && p.isHost);
+  }
+
+  /** Owner: asks the server to start the match (`onStart` fires when it does). */
+  start(opts: { highScore?: number } = {}): void {
+    this.send({ t: 'startMatch', highScore: opts.highScore ?? 0 });
+  }
+
+  /** Owner: asks the server to put the room back into lobby mode after a finished match. */
+  backToLobby(): void {
+    this.send({ t: 'backToLobby' });
+  }
+
   get over(): boolean {
     return this.last?.phase === 'gameOver' && this.last.phaseLeft <= 0;
   }

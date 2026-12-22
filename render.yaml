@@ -18,6 +18,12 @@ services:
     buildFilter:
       paths:
         - server/**
+        # The server runs the match, so shared game code redeploys it too.
+        - src/game/**
+        - src/session/**
+        - src/net/**
+        - src/skins/**
+        - src/config.ts
         - package.json
         - package-lock.json
         - render.yaml

@@ -1,17 +1,15 @@
-import { Listeners, type ClientTransport, type HostTransport, type NetFactory } from './transport.ts';
+import { Listeners, type ClientTransport, type ServerFactory } from './transport.ts';
 
 /**
- * WebSocket transport. Talks to the tiny relay in server/relay.ts which only
- * routes messages between a room's host and its clients (the game still runs
- * on the host browser). Relay URL: ?relay=ws://host:port, VITE_RELAY_URL, or
- * the hard-coded RELAY_URL (our server on Render).
+ * WebSocket transport to the game server (server/relay.ts), which runs the match itself:
+ * every player, the room's creator included, is a client with the same path to the game.
+ * Server URL: ?relay=ws://host:port, VITE_RELAY_URL, or the hard-coded RELAY_URL (on Render).
  *
- * Relay wire protocol (JSON):
- *   → {op:'host'}                      ← {op:'hosted', code}
+ * Wire protocol (JSON):
+ *   → {op:'create'}                    ← {op:'created', code, id} | {op:'error', reason}
  *   → {op:'join', code}                ← {op:'joined', id} | {op:'error', reason}
- *   → {op:'send', to?, data}           (host: to = peer id or omitted = broadcast)
- *   → {op:'kick', id}
- *   ← {op:'peerJoin', id} / {op:'peerLeave', id} / {op:'msg', from?, data} / {op:'closed', reason}
+ *   → {op:'send', data}                (ClientMsg, see protocol.ts)
+ *   ← {op:'msg', data}                 (HostMsg) / {op:'closed', reason}
  */
 /** The public relay server (deployed from render.yaml). Its REST status endpoint is `${RELAY_URL}/status` over https. */
 export const RELAY_URL = 'wss://paco-showdown-relay.onrender.com';
@@ -33,12 +31,10 @@ export function relayStatusUrl(url: string = relayUrl()): string {
 const WAKE_TIMEOUT_MS = 75_000;
 
 type RelayIn =
-  | { op: 'hosted'; code: string }
+  | { op: 'created'; code: string; id: string }
   | { op: 'joined'; id: string }
   | { op: 'error'; reason: string }
-  | { op: 'peerJoin'; id: string }
-  | { op: 'peerLeave'; id: string }
-  | { op: 'msg'; from?: string; data: unknown }
+  | { op: 'msg'; data: unknown }
   | { op: 'closed'; reason: string };
 
 function openOnce(url: string): Promise<WebSocket> {
@@ -71,50 +67,26 @@ async function open(url: string, timeoutMs = WAKE_TIMEOUT_MS, onWaiting?: () => 
   }
 }
 
-function firstReply(ws: WebSocket): Promise<RelayIn> {
-  return new Promise((resolve) => {
-    ws.onmessage = (e) => resolve(JSON.parse(String(e.data)) as RelayIn);
-  });
-}
+/** How long the connected server may take to answer create/join (an outdated server ignores 'create'). */
+const REPLY_TIMEOUT_MS = 10_000;
 
-class WsHost implements HostTransport {
-  private joins = new Listeners<[string]>();
-  private leaves = new Listeners<[string]>();
-  private msgs = new Listeners<[string, unknown]>();
-  constructor(
-    readonly code: string,
-    private ws: WebSocket,
-  ) {
-    ws.onmessage = (e) => {
-      const m = JSON.parse(String(e.data)) as RelayIn;
-      if (m.op === 'peerJoin') this.joins.fire(m.id);
-      else if (m.op === 'peerLeave') this.leaves.fire(m.id);
-      else if (m.op === 'msg' && m.from) this.msgs.fire(m.from, m.data);
-    };
-  }
-  private out(o: unknown) {
-    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(o));
-  }
-  send(peerId: string, msg: unknown) {
-    this.out({ op: 'send', to: peerId, data: msg });
-  }
-  broadcast(msg: unknown) {
-    this.out({ op: 'send', data: msg });
-  }
-  kick(peerId: string) {
-    this.out({ op: 'kick', id: peerId });
-  }
-  onPeerJoin(cb: (p: string) => void) {
-    this.joins.add(cb);
-  }
-  onPeerLeave(cb: (p: string) => void) {
-    this.leaves.add(cb);
-  }
-  onMessage(cb: (p: string, m: unknown) => void) {
-    this.msgs.add(cb);
-  }
-  close() {
-    this.ws.close();
+/** Sends the handshake op and resolves with the server's answer; closes the socket if it refuses. */
+async function handshake<K extends 'created' | 'joined'>(ws: WebSocket, op: object, expect: K): Promise<Extract<RelayIn, { op: K }>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const m = await new Promise<RelayIn>((resolve, reject) => {
+      ws.onmessage = (e) => resolve(JSON.parse(String(e.data)) as RelayIn);
+      ws.onclose = () => reject(new Error('Connection to game server lost'));
+      timer = setTimeout(() => reject(new Error('Game server is updating - try again in a minute')), REPLY_TIMEOUT_MS);
+      ws.send(JSON.stringify(op));
+    });
+    if (m.op !== expect) throw new Error(m.op === 'error' ? m.reason : 'Game server refused');
+    return m as Extract<RelayIn, { op: K }>;
+  } catch (e) {
+    ws.close();
+    throw e;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -128,7 +100,7 @@ class WsClient implements ClientTransport {
       if (m.op === 'msg') this.msgs.fire(m.data);
       else if (m.op === 'closed') this.finish(m.reason);
     };
-    ws.onclose = () => this.finish('Connection to relay lost');
+    ws.onclose = () => this.finish('Connection to game server lost');
   }
   private finish(r: string) {
     if (this.done) return;
@@ -157,27 +129,18 @@ export interface WsFactoryOptions {
   onWaiting?: () => void;
 }
 
-export function createWsFactory(url: () => string = relayUrl, opts: WsFactoryOptions = {}): NetFactory {
+export function createWsFactory(url: () => string = relayUrl, opts: WsFactoryOptions = {}): ServerFactory {
   const connect = () => open(url(), opts.timeoutMs ?? WAKE_TIMEOUT_MS, opts.onWaiting);
   return {
     kind: 'ws',
-    async host() {
+    async create() {
       const ws = await connect();
-      const reply = firstReply(ws);
-      ws.send(JSON.stringify({ op: 'host' }));
-      const m = await reply;
-      if (m.op !== 'hosted') throw new Error(m.op === 'error' ? m.reason : 'Relay refused');
-      return new WsHost(m.code, ws);
+      const { code } = await handshake(ws, { op: 'create' }, 'created');
+      return { code, transport: new WsClient(ws) };
     },
     async join(code: string) {
       const ws = await connect();
-      const reply = firstReply(ws);
-      ws.send(JSON.stringify({ op: 'join', code }));
-      const m = await reply;
-      if (m.op !== 'joined') {
-        ws.close();
-        throw new Error(m.op === 'error' ? m.reason : 'Relay refused');
-      }
+      await handshake(ws, { op: 'join', code }, 'joined');
       return new WsClient(ws);
     },
   };

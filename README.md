@@ -34,7 +34,7 @@ Controls: arrows or WASD (swipe or the on-screen D-pad on touch screens), **P** 
 mute, **Esc** menu.
 
 * Multiplayer between browser tabs, no network needed: `http://localhost:5173/?net=local`
-* Through the WebSocket relay instead of WebRTC: run `npm run relay`, then open `?net=ws`
+* Through the WebSocket game server (it runs the match, so nobody has a host advantage) instead of WebRTC: run `npm run relay`, then open `?net=ws`
 
 ## Develop
 ```bash

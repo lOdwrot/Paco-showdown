@@ -1,4 +1,4 @@
-import { Listeners, type ClientTransport, type HostTransport, type NetFactory } from './transport.ts';
+import { Listeners, type ClientTransport, type ServerFactory } from './transport.ts';
 import { relayStatusUrl, relayUrl } from './wsTransport.ts';
 
 /**
@@ -30,12 +30,10 @@ const WAKE_TIMEOUT_MS = 75_000;
 const MAX_POLL_ERRORS = 4;
 
 type RelayIn =
-  | { op: 'hosted'; code: string }
+  | { op: 'created'; code: string; id: string }
   | { op: 'joined'; id: string }
   | { op: 'error'; reason: string }
-  | { op: 'peerJoin'; id: string }
-  | { op: 'peerLeave'; id: string }
-  | { op: 'msg'; from?: string; data: unknown }
+  | { op: 'msg'; data: unknown }
   | { op: 'closed'; reason: string };
 
 interface Reply {
@@ -109,7 +107,7 @@ class Link {
         errors = 0;
         for (const m of r.msgs) if (!this.stopped) this.onMsg(m);
       } catch {
-        if (++errors >= MAX_POLL_ERRORS) return this.lost('Connection to relay lost');
+        if (++errors >= MAX_POLL_ERRORS) return this.lost('Connection to game server lost');
         await sleep(500 * errors);
       }
     }
@@ -146,44 +144,6 @@ class Link {
     if (this.stopped) return;
     this.stopped = true;
     void this.call({ sid: this.sid, ops: [{ op: 'leave' }] }).catch(() => {});
-  }
-}
-
-class HttpHost implements HostTransport {
-  private joins = new Listeners<[string]>();
-  private leaves = new Listeners<[string]>();
-  private msgs = new Listeners<[string, unknown]>();
-  constructor(
-    readonly code: string,
-    private link: Link,
-  ) {
-    link.onMsg = (m) => {
-      if (m.op === 'peerJoin') this.joins.fire(m.id);
-      else if (m.op === 'peerLeave') this.leaves.fire(m.id);
-      else if (m.op === 'msg' && m.from) this.msgs.fire(m.from, m.data);
-    };
-    link.start();
-  }
-  send(peerId: string, msg: unknown) {
-    this.link.send({ op: 'send', to: peerId, data: msg });
-  }
-  broadcast(msg: unknown) {
-    this.link.send({ op: 'send', data: msg });
-  }
-  kick(peerId: string) {
-    this.link.send({ op: 'kick', id: peerId });
-  }
-  onPeerJoin(cb: (p: string) => void) {
-    this.joins.add(cb);
-  }
-  onPeerLeave(cb: (p: string) => void) {
-    this.leaves.add(cb);
-  }
-  onMessage(cb: (p: string, m: unknown) => void) {
-    this.msgs.add(cb);
-  }
-  close() {
-    this.link.close();
   }
 }
 
@@ -228,26 +188,26 @@ export interface HttpFactoryOptions {
   onWaiting?: () => void;
 }
 
-export function createHttpFactory(url: () => string = relayHttpUrl, opts: HttpFactoryOptions = {}): NetFactory {
+export function createHttpFactory(url: () => string = relayHttpUrl, opts: HttpFactoryOptions = {}): ServerFactory {
   const call = opts.call ?? httpCall(url);
   const timeout = opts.timeoutMs ?? WAKE_TIMEOUT_MS;
   return {
     kind: 'http',
-    async host() {
+    async create() {
       const link = new Link(call);
-      const m = await link.open({ op: 'host' }, timeout, opts.onWaiting);
-      if (m.op !== 'hosted') {
+      const m = await link.open({ op: 'create' }, timeout, opts.onWaiting);
+      if (m.op !== 'created') {
         link.close();
-        throw new Error(m.op === 'error' ? m.reason : 'Relay refused');
+        throw new Error(m.op === 'error' ? m.reason : 'Game server refused');
       }
-      return new HttpHost(m.code, link);
+      return { code: m.code, transport: new HttpClient(link) };
     },
     async join(code: string) {
       const link = new Link(call);
       const m = await link.open({ op: 'join', code }, timeout, opts.onWaiting);
       if (m.op !== 'joined') {
         link.close();
-        throw new Error(m.op === 'error' ? m.reason : 'Relay refused');
+        throw new Error(m.op === 'error' ? m.reason : 'Game server refused');
       }
       return new HttpClient(link);
     },

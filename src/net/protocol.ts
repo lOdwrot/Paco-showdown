@@ -18,6 +18,7 @@ export interface Profile {
 
 export interface LobbyPlayer extends Profile {
   id: string;
+  /** The room owner: may start the match and reopen the lobby. */
   isHost: boolean;
 }
 
@@ -26,6 +27,9 @@ export type ClientMsg =
   | { t: 'input'; dir: Dir | null }
   /** Lobby only: change nickname / skins before the host starts. */
   | { t: 'profile'; profile: Profile }
+  /** Server rooms, room owner only: start the match / drop the finished match. */
+  | { t: 'startMatch'; highScore: number }
+  | { t: 'backToLobby' }
   | { t: 'ping'; at: number };
 
 export type HostMsg =
@@ -66,6 +70,10 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return m.dir === null || isDir(m.dir) ? { t: 'input', dir: m.dir as Dir | null } : null;
     case 'profile':
       return m.profile && typeof m.profile === 'object' ? { t: 'profile', profile: sanitizeProfile(m.profile) } : null;
+    case 'startMatch':
+      return { t: 'startMatch', highScore: Number.isSafeInteger(m.highScore) ? Math.max(0, m.highScore as number) : 0 };
+    case 'backToLobby':
+      return { t: 'backToLobby' };
     case 'ping':
       return typeof m.at === 'number' ? { t: 'ping', at: m.at } : null;
     default:

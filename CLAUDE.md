@@ -51,18 +51,21 @@ src/game/           PURE simulation. No DOM, no audio, no Date/Math.random (seed
   level.ts          one maze in play: Paco, ghosts, dots, power streaks, Paco-Monster
   match.ts          lives, levels, phases, multiplayer roles → snapshot()
   snapshot.ts       serialisable Snapshot type (what renderer/audio/network consume)
-src/session/        LocalSession (single), HostRoom (multi host, authoritative), ClientRoom (interpolating client)
+src/session/        LocalSession (single), HostRoom (authoritative room; host browser or game server), ClientRoom (interpolating client)
 src/net/            transport.ts interfaces + peer (WebRTC/PeerJS), ws (relay), local (BroadcastChannel); protocol.ts validation
 src/render/         Canvas2D renderer, sprites from ASCII pixel maps, maze outline via distance transform, fog of war
 src/audio/          WebAudio synth, original jingles + looping MENU_THEME (songs.ts), GameAudio maps snapshot → sounds
 src/ui/             HTML/CSS screens + App (main loop); carousel.ts = ◀ ▶ character picker (setup + lobby). src/skins/catalog.ts = skin data.
-server/relay.ts     Node WebSocket relay (only routes messages) + REST GET /status; deployed to Render via render.yaml
+server/relay.ts     Node game server: runs HostRoom + Match for SERVER rooms, REST GET /status; deployed to Render via render.yaml
 ```
 Data flow: `input → session.setInput → Match.step (60 Hz fixed) → Snapshot → Renderer + GameAudio`.
-In multiplayer, the host runs the `Match` and broadcasts snapshots at 30 Hz. Clients only send
-`{t:'input'}`.
+In multiplayer, a `HostRoom` runs the `Match` and broadcasts snapshots at 30 Hz: on the game server in
+SERVER mode (all players are equal clients), in the host's browser with WebRTC. Clients only send
+`{t:'input'}` (plus `startMatch`/`backToLobby` from a server room's owner).
 
 ## Invariants / conventions
+- Everything `server/relay.ts` imports from `src/` runs under Node type stripping: no constructor
+  parameter properties, enums, or `import.meta.env` there.
 - `src/game/**` must stay framework- and DOM-free so it runs in Vitest and on the host. Randomness
   must come from the seeded `createRng`.
 - Every gameplay rule change needs a test in `tests/level.test.ts` or `tests/match.test.ts`.
@@ -70,7 +73,7 @@ In multiplayer, the host runs the `Match` and broadcasts snapshots at 30 Hz. Cli
   snapshot state in `audio/audio.ts`. Never play sounds from the simulation.
 - When you add a network message, add its type in `net/protocol.ts` **and** its validation in
   `parseClientMsg`/`parseHostMsg`. Bump `PROTOCOL_VERSION` on breaking changes.
-- New transports implement `NetFactory` (`net/transport.ts`) and register in `net/index.ts`.
+- New transports implement `P2PFactory` or `ServerFactory` (`net/transport.ts`) and register in `net/index.ts`.
   Nothing else should know which transport is in use.
 - Maps must pass `validateMapDef`. The test suite checks for exactly 4 power balls, no dead ends,
   full reachability, no 2×2 open areas, and the house door on top.

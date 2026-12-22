@@ -1,4 +1,4 @@
-import { Listeners, type ClientTransport, type HostTransport, type NetFactory } from './transport.ts';
+import { Listeners, type ClientTransport, type HostTransport, type P2PFactory } from './transport.ts';
 import { makeRoomCode } from './roomCode.ts';
 
 /**
@@ -111,7 +111,7 @@ class LocalClient implements ClientTransport {
   }
 }
 
-export const localFactory: NetFactory = {
+export const localFactory: P2PFactory = {
   kind: 'local',
   async host() {
     return new LocalHost(makeRoomCode());

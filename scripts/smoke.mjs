@@ -3,6 +3,8 @@
  *  1. Single player: title → setup → play a few seconds → screenshots.
  *  2. Multiplayer over BroadcastChannel (?net=local): host + client tabs,
  *     lobby, start, role reveal, gameplay with fog → screenshots.
+ *  3. Multiplayer in SERVER mode against a local server/relay.ts: the server runs the
+ *     match, creator and guest are equal clients, and the guest inherits the room.
  * Usage: npm run build && npm run smoke   (screenshots in ./screenshots)
  * Exit code != 0 on failure.
  */
@@ -12,6 +14,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const { startRelay } = await import('../server/relay.ts');
 
 const PORT = 4179;
 const BASE = `http://127.0.0.1:${PORT}/`;
@@ -238,6 +241,40 @@ try {
   const rs = await snap(guest);
   assert(rs.phase === 'roleReveal' && rs.players.length === 2, `rematch did not start: ${rs.phase}`);
   assert(rs.ghosts.some((g) => g.playerId && g.skin === 'gking'), 'rematch uses the new ghost skin');
+
+  // ---------------- multiplayer in SERVER mode (match runs on the game server)
+  const relay = startRelay(0, '127.0.0.1');
+  const wsBase = `${BASE}?net=ws&relay=ws://127.0.0.1:${await relay.ready}`;
+  const owner = await ctx.newPage();
+  const friend = await ctx.newPage();
+  watch(owner, 'owner');
+  watch(friend, 'friend');
+  await owner.goto(wsBase);
+  await owner.click('[data-action=multi]');
+  await owner.click('[data-net=ws]');
+  await owner.fill('#nick', 'OWNER');
+  await owner.click('[data-action=host]');
+  await owner.waitForSelector('#btn-start-multi:not(.hidden)');
+  const wsCode = (await owner.textContent('#room-code')).trim();
+  await friend.goto(`${wsBase}&room=${wsCode}`);
+  await friend.waitForFunction(() => document.querySelectorAll('#lobby-players li').length === 2);
+  assert(await friend.locator('#btn-start-multi').isHidden(), 'only the owner may start');
+  await owner.bringToFront();
+  await owner.screenshot({ path: `${OUT}/13-server-lobby.png` });
+  await owner.click('[data-action=start-multi]');
+  await owner.waitForSelector('#screen-game:not(.hidden)');
+  await friend.waitForSelector('#screen-game:not(.hidden)');
+  await sleep(1500);
+  const [os, fs] = [await snap(owner), await snap(friend)];
+  assert(os.tick > 30 && Math.abs(os.tick - fs.tick) < 30, `server ticks: ${os.tick} vs ${fs.tick}`);
+  assert(!(await owner.evaluate(() => 'match' in window.__paco.room)), 'the match must not run in the browser');
+  await owner.screenshot({ path: `${OUT}/14-server-owner.png` });
+  await owner.close();
+  await friend.bringToFront();
+  await friend.waitForFunction(() => window.__paco.room?.isOwner && window.__paco.snapshot.players[0].connected === false);
+  await friend.screenshot({ path: `${OUT}/15-server-friend.png` });
+  await friend.close();
+  await relay.close();
 
   if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
   console.log('SMOKE OK – screenshots in', OUT);

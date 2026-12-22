@@ -1,5 +1,5 @@
 import { util, type DataConnection, type Peer as PeerType } from 'peerjs';
-import { Listeners, type ClientTransport, type HostTransport, type NetFactory } from './transport.ts';
+import { Listeners, type ClientTransport, type HostTransport, type P2PFactory } from './transport.ts';
 import { makeRoomCode } from './roomCode.ts';
 
 /**
@@ -158,7 +158,7 @@ class PeerClient implements ClientTransport {
   }
 }
 
-export const peerFactory: NetFactory = {
+export const peerFactory: P2PFactory = {
   kind: 'peer',
   async host() {
     const Peer = await loadPeer();
