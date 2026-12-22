@@ -6,7 +6,7 @@ import { createHttpFactory } from '../src/net/httpTransport.ts';
 import { createWsFactory } from '../src/net/wsTransport.ts';
 import { HostRoom } from '../src/session/hostRoom.ts';
 import { ClientRoom } from '../src/session/clientRoom.ts';
-import type { HostTransport, ServerFactory } from '../src/net/transport.ts';
+import type { ServerFactory } from '../src/net/transport.ts';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const until = async (pred: () => boolean, ms = 5000) => {
@@ -25,8 +25,8 @@ afterEach(() => {
 
 const look = (nick: string) => ({ nick, pacSkin: 'classic', ghostSkin: 'blaze' });
 
-async function server() {
-  const relay = startRelay(0, '127.0.0.1');
+async function server(opts: { ignoreCreate?: boolean } = {}) {
+  const relay = startRelay(0, '127.0.0.1', opts);
   cleanups.push(() => void relay.close());
   const port = await relay.ready;
   return {
@@ -38,7 +38,9 @@ async function server() {
 }
 
 async function create(f: ServerFactory, nick: string) {
-  const { code, transport } = await f.create();
+  const made = await f.create();
+  if (!('transport' in made)) throw new Error('expected a server room');
+  const { code, transport } = made;
   const room = new ClientRoom(transport, look(nick));
   cleanups.push(() => room.dispose());
   await until(() => room.isOwner);
@@ -171,43 +173,26 @@ describe('game server process', () => {
   }, 20_000);
 });
 
-describe('relayed rooms of older frontends', () => {
-  it("still routes {op:'host'} rooms to the host's browser", async () => {
-    const { ws, port, relay } = await server();
-    const sock = new WebSocket(`ws://127.0.0.1:${port}`);
-    await new Promise((r) => (sock.onopen = r));
-    const listeners: { join?: (p: string) => void; leave?: (p: string) => void; msg?: (p: string, m: unknown) => void } = {};
-    let code = '';
-    sock.onmessage = (e) => {
-      const m = JSON.parse(String(e.data));
-      if (m.op === 'hosted') code = m.code;
-      else if (m.op === 'peerJoin') listeners.join?.(m.id);
-      else if (m.op === 'peerLeave') listeners.leave?.(m.id);
-      else if (m.op === 'msg') listeners.msg?.(m.from, m.data);
-    };
-    const out = (o: unknown) => sock.send(JSON.stringify(o));
-    out({ op: 'host' });
-    await until(() => code !== '');
-    const transport: HostTransport = {
-      code,
-      send: (to, data) => out({ op: 'send', to, data }),
-      broadcast: (data) => out({ op: 'send', data }),
-      kick: (id) => out({ op: 'kick', id }),
-      onPeerJoin: (cb) => (listeners.join = cb),
-      onPeerLeave: (cb) => (listeners.leave = cb),
-      onMessage: (cb) => (listeners.msg = cb),
-      close: () => sock.close(),
-    };
-    const host = new HostRoom(transport, look('OLD'));
-    const c = await join(ws, code, 'NEW');
-    expect(c.isOwner).toBe(false);
-    host.start();
-    await until(() => !!c.view());
-    let reason = '';
-    c.onClosed = (r) => (reason = r);
-    sock.close();
-    await until(() => reason !== '');
-    expect(reason).toBe('Host closed the room');
-    await until(() => relay.status().rooms === 0);
-  });
+describe('pre-2.0 servers and frontends (relayed rooms)', () => {
+  for (const kind of ['ws', 'http'] as const) {
+    it(`create() over ${kind} falls back to hosting in the browser on an old server`, async () => {
+      // An old server ignores 'create' and answers 'host', which is still supported here.
+      const s = await server({ ignoreCreate: true });
+      const made = await s[kind].create();
+      if (!('relayed' in made)) throw new Error('expected a relayed room');
+      const host = new HostRoom(made.relayed, look('OLD'));
+      const c = await join(s.ws, host.code, 'NEW');
+      expect(c.isOwner).toBe(false);
+      host.start();
+      await until(() => !!c.view());
+      c.setInput('up');
+      await until(() => (host.match as unknown as { inputs: Map<string, string> }).inputs.get(c.myId) === 'up');
+      let reason = '';
+      c.onClosed = (r) => (reason = r);
+      made.relayed.close();
+      await until(() => reason !== '');
+      expect(reason).toBe('Host closed the room');
+      await until(() => s.relay.status().rooms === 0);
+    });
+  }
 });

@@ -148,7 +148,8 @@ export interface RelayHandle {
   close(): Promise<void>;
 }
 
-export function startRelay(port: number, host = '0.0.0.0'): RelayHandle {
+/** `ignoreCreate` makes it behave like a pre-2.0, relay-only server (tests). */
+export function startRelay(port: number, host = '0.0.0.0', opts: { ignoreCreate?: boolean } = {}): RelayHandle {
   const rooms = new Map<string, Room>();
   const startedAt = Date.now();
   let nextId = 1;
@@ -254,6 +255,7 @@ export function startRelay(port: number, host = '0.0.0.0'): RelayHandle {
       message(m) {
         if (!role) {
           if (m.op === 'create') {
+            if (opts.ignoreCreate) return;
             let running = 0;
             for (const r of rooms.values()) if (r.stop) running++;
             if (running >= MAX_SERVER_ROOMS) return conn.send({ op: 'error', reason: 'Game server is full' });

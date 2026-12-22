@@ -39,9 +39,20 @@ export interface P2PFactory extends BaseFactory {
 
 /** The game server runs the match; the creator is a client like everyone else. */
 export interface ServerFactory extends BaseFactory {
-  /** Creates a room on the server and joins it as its owner. */
-  create(): Promise<{ code: string; transport: ClientTransport }>;
+  /**
+   * Creates a room on the server and joins it as its owner. A server from before 2.0 cannot run
+   * matches; it opens a relayed room instead and we get the host side of it (`relayed`).
+   */
+  create(): Promise<CreatedRoom>;
 }
+
+export type CreatedRoom = { code: string; transport: ClientTransport } | { relayed: HostTransport };
+
+/**
+ * Handshake for create(), sent together. A current server acts on the first and ignores the second
+ * (we are already in a room); a pre-2.0 server ignores the first and opens a relayed room.
+ */
+export const CREATE_OPS = [{ op: 'create' }, { op: 'host' }] as const;
 
 export type NetFactory = P2PFactory | ServerFactory;
 

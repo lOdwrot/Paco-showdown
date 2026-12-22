@@ -145,7 +145,9 @@ describe('game server REST status endpoint', () => {
     };
     expect(await get()).toMatchObject({ ok: true, service: 'paco-showdown-relay', rooms: 0, players: 0 });
     const f = createWsFactory(() => url, { timeoutMs: 0 });
-    const { code, transport: h } = await f.create();
+    const made = await f.create();
+    if (!('transport' in made)) throw new Error('expected a server room');
+    const { code, transport: h } = made;
     const c = await f.join(code);
     cleanups.push(() => c.close(), () => h.close());
     await until(() => relay.status().players === 2);

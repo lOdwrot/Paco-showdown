@@ -479,13 +479,14 @@ export class App {
   private async host(): Promise<void> {
     try {
       const net = getNetFactory(this.netKind);
-      if ('create' in net) {
+      const made = await this.connecting('CREATING ROOM...', async () =>
+        'create' in net ? net.create() : { relayed: await net.host() },
+      );
+      if ('transport' in made) {
         // Game server: it runs the match, we join our own room like everyone else.
-        const { code, transport } = await this.connecting('CREATING ROOM...', () => net.create());
-        this.openClientRoom(transport, code);
+        this.openClientRoom(made.transport, made.code);
       } else {
-        const t = await this.connecting('CREATING ROOM...', () => net.host());
-        const room = new HostRoom(t, this.profile);
+        const room = new HostRoom(made.relayed, this.profile);
         this.room = room;
         room.onLobbyChange = () => this.renderLobby(room);
         room.onStart = () => this.startGame(room);

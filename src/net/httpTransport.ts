@@ -1,4 +1,4 @@
-import { Listeners, type ClientTransport, type ServerFactory } from './transport.ts';
+import { CREATE_OPS, Listeners, type ClientTransport, type HostTransport, type ServerFactory } from './transport.ts';
 import { relayStatusUrl, relayUrl } from './wsTransport.ts';
 
 /**
@@ -33,7 +33,10 @@ type RelayIn =
   | { op: 'created'; code: string; id: string }
   | { op: 'joined'; id: string }
   | { op: 'error'; reason: string }
-  | { op: 'msg'; data: unknown }
+  | { op: 'hosted'; code: string }
+  | { op: 'peerJoin'; id: string }
+  | { op: 'peerLeave'; id: string }
+  | { op: 'msg'; from?: string; data: unknown }
   | { op: 'closed'; reason: string };
 
 interface Reply {
@@ -74,12 +77,12 @@ class Link {
 
   constructor(private call: Call) {}
 
-  /** First request: applies `op` and returns the relay's first reply, retrying while the server wakes. */
-  async open(op: unknown, timeoutMs: number, onWaiting?: () => void): Promise<RelayIn> {
+  /** First request: applies `ops` and returns the relay's first reply, retrying while the server wakes. */
+  async open(ops: readonly unknown[], timeoutMs: number, onWaiting?: () => void): Promise<RelayIn> {
     const deadline = Date.now() + timeoutMs;
     for (let attempt = 0; ; attempt++) {
       try {
-        const r = await this.call({ ops: [op], poll: POLL_MS });
+        const r = await this.call({ ops: [...ops], poll: POLL_MS });
         this.sid = r.sid;
         const [first, ...rest] = r.msgs;
         if (!first) throw new Error('No reply from game server');
@@ -147,6 +150,45 @@ class Link {
   }
 }
 
+/** Host side of a room on a pre-2.0 server, which only relays: the match then runs in this browser. */
+class HttpHost implements HostTransport {
+  private joins = new Listeners<[string]>();
+  private leaves = new Listeners<[string]>();
+  private msgs = new Listeners<[string, unknown]>();
+  constructor(
+    readonly code: string,
+    private link: Link,
+  ) {
+    link.onMsg = (m) => {
+      if (m.op === 'peerJoin') this.joins.fire(m.id);
+      else if (m.op === 'peerLeave') this.leaves.fire(m.id);
+      else if (m.op === 'msg' && m.from) this.msgs.fire(m.from, m.data);
+    };
+    link.start();
+  }
+  send(peerId: string, msg: unknown) {
+    this.link.send({ op: 'send', to: peerId, data: msg });
+  }
+  broadcast(msg: unknown) {
+    this.link.send({ op: 'send', data: msg });
+  }
+  kick(peerId: string) {
+    this.link.send({ op: 'kick', id: peerId });
+  }
+  onPeerJoin(cb: (p: string) => void) {
+    this.joins.add(cb);
+  }
+  onPeerLeave(cb: (p: string) => void) {
+    this.leaves.add(cb);
+  }
+  onMessage(cb: (p: string, m: unknown) => void) {
+    this.msgs.add(cb);
+  }
+  close() {
+    this.link.close();
+  }
+}
+
 class HttpClient implements ClientTransport {
   private msgs = new Listeners<[unknown]>();
   private closes = new Listeners<[string]>();
@@ -195,7 +237,8 @@ export function createHttpFactory(url: () => string = relayHttpUrl, opts: HttpFa
     kind: 'http',
     async create() {
       const link = new Link(call);
-      const m = await link.open({ op: 'create' }, timeout, opts.onWaiting);
+      const m = await link.open(CREATE_OPS, timeout, opts.onWaiting);
+      if (m.op === 'hosted') return { relayed: new HttpHost(m.code, link) };
       if (m.op !== 'created') {
         link.close();
         throw new Error(m.op === 'error' ? m.reason : 'Game server refused');
@@ -204,7 +247,7 @@ export function createHttpFactory(url: () => string = relayHttpUrl, opts: HttpFa
     },
     async join(code: string) {
       const link = new Link(call);
-      const m = await link.open({ op: 'join', code }, timeout, opts.onWaiting);
+      const m = await link.open([{ op: 'join', code }], timeout, opts.onWaiting);
       if (m.op !== 'joined') {
         link.close();
         throw new Error(m.op === 'error' ? m.reason : 'Game server refused');

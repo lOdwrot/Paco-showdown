@@ -62,7 +62,9 @@ stripping, so those files must not use TypeScript-only runtime syntax (construct
 properties, enums). `tests/server.test.ts` starts the real process to catch that.
 
 `{op:'host'}` rooms, where messages are only relayed to the host's browser, still work for frontends
-older than server version 2.0.
+older than server version 2.0. The other way round, the client sends `create` and `host` together:
+a pre-2.0 server ignores `create` and opens a relayed room, so hosting keeps working (with the match
+in the host's browser) until the server is redeployed. `GET /status` shows the running `version`.
 
 ### HTTP polling (`net/httpTransport.ts`, relay `POST /http`)
 For pages that cannot open a WebSocket to the relay. Inside a Dynatrace app the page may only
